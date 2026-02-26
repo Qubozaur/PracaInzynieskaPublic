@@ -1,5 +1,5 @@
 ﻿# Praca Inzynieska
- 
+Jakub Stolarczyk, 115640
 # Temat:
 Moduł GitHub oparty na modelach LLM do automatyzacji weryfikacji kodu i zarządzania jakością oprogramowania 
 
@@ -11,4 +11,5 @@ Walidacja praktyczna rozwiązania na projektach open source
 Realizacja modułów: weryfikacji wymagań projektowych, generowania testów (jednostkowych, integracyjnych), code review oraz sugerowania refaktoringu
 
 Opracowanie metodyki oceny jakości generowanego kodu i testów
+
 
