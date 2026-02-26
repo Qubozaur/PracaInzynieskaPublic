@@ -17,7 +17,12 @@ def get_secret(secret_id):
     return response.payload.data.decode("UTF-8")
 
 app_id = os.environ.get('APP_ID')
-app_key = get_secret('github-app-key')
+try:
+    app_key = get_secret('github-app-key')
+    print("Secret loaded successfully")
+except Exception as e:
+    print(f"Error loading secret: {e}")
+    app_key = None
 
 git_integration = GithubIntegration(
     app_id,
