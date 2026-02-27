@@ -19,9 +19,6 @@ def get_github_integration():
 
 def get_github_connection(git_integration):
     payload = request.json
-    if not all(k in payload.keys() for k in ['action', 'pull_request']) or \
-            payload['action'] != 'opened':
-        return None, None, None
 
     owner = payload['repository']['owner']['login']
     repo_name = payload['repository']['name']
