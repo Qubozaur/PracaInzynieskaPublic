@@ -30,3 +30,15 @@ def get_github_connection(git_integration):
     )
 
     return git_connection, owner, repo_name
+
+
+def get_repo_python_files(repo):  
+    python_files = {}
+    contents = repo.get_contents("")
+    while contents:
+        file_content = contents.pop(0)
+        if file_content.type == "dir":
+            contents.extend(repo.get_contents(file_content.path))
+        elif file_content.path.endswith(".py") and not file_content.path.endswith("__init__.py"):
+            python_files[file_content.path] = file_content.decoded_content.decode("utf-8")
+    return python_files

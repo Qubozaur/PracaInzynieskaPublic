@@ -13,6 +13,7 @@ dependencies = [
     "jmespath>=1.1.0",
     "langchain>=1.2.10",
     "langchain-classic>=1.0.1",
+    "langchain-openai>=1.1.10",
     "pygithub>=2.8.1",
     "requests>=2.32.5",
 ]

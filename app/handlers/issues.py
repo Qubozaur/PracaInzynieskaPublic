@@ -1,6 +1,7 @@
-from app.github_client import get_github_connection
-import requests
-from app.handlers.pull_request import get_random_meme
+from app.AI.main import run_issue_analysis
+from app.github_client import get_github_connection, get_repo_python_files
+from app.handlers.issue_context import get_issue_context
+
 
 def handle_issue(payload, git_integration):
     git_connection, owner, repo_name = get_github_connection(git_integration)
@@ -15,10 +16,10 @@ def handle_issue(payload, git_integration):
     issue_number = payload["issue"]["number"]
     issue = repo.get_issue(number=issue_number)
 
-    meme_url = get_random_meme()
-    if meme_url is None:
-        return False
+    problem = issue.body
 
-    issue.create_comment(f"![meme]({meme_url})")
+    possible_solution = run_issue_analysis(problem, repo)
+
+    issue.create_comment(f"{possible_solution}")
 
     return True
