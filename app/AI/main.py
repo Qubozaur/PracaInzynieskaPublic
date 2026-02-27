@@ -2,7 +2,6 @@ from typing import List
 from dotenv import load_dotenv
 from langchain.tools import tool
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from app.github_client import get_repo_python_files, get_github_connection, get_github_integration
 from app.handlers.issue_context import get_issue_context as fetch_issue_context
@@ -11,7 +10,6 @@ load_dotenv()
 
 @tool
 def get_issue_context_tool(dummy: str = "") -> dict:
-    """Fetches the current GitHub issue context."""
     git_integration = get_github_integration()
     git_connection, owner, repo_name = get_github_connection(git_integration)
     repo = git_connection.get_repo(f"{owner}/{repo_name}")
