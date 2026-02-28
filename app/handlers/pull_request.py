@@ -27,17 +27,17 @@ def handle_pull_request(payload, git_integration):
     if git_connection is None:
         return False
 
-    if "pull_request" not in payload:
+    if "pull_request" not in payload or payload.get("action") != "opened":
         return False
 
     repo = git_connection.get_repo(f"{owner}/{repo_name}")
-    issue_number = payload["pull_request"]["number"]
-    issue = repo.get_issue(number=issue_number)
+    pr_number = payload["pull_request"]["number"]
+    pr = repo.get_pull(number=pr_number)
 
     meme_url = get_random_meme()
     if meme_url is None:
         return False
 
-    issue.create_comment(f"![meme]({meme_url})")
+    pr.create_issue_comment(f"![meme]({meme_url})")
 
     return True
