@@ -17,18 +17,12 @@ def get_github_integration():
     return GithubIntegration(app_id, app_key)
 
 
-def get_github_connection(git_integration):
-    payload = request.json
-
-    owner = payload['repository']['owner']['login']
-    repo_name = payload['repository']['name']
-
+def get_github_connection(git_integration, owner, repo_name):
     git_connection = Github(
         login_or_token=git_integration.get_access_token(
             git_integration.get_repo_installation(owner, repo_name).id
         ).token
     )
-
     return git_connection, owner, repo_name
 
 
@@ -42,3 +36,23 @@ def get_repo_python_files(repo):
         elif file_content.path.endswith(".py") and not file_content.path.endswith("__init__.py"):
             python_files[file_content.path] = file_content.decoded_content.decode("utf-8")
     return python_files
+
+
+def filter_relevant_files(files: dict, issue_text: str) -> dict:
+    if not issue_text:
+        print("issue_text is None or empty, returning all files")
+        return files
+    
+    keywords = set(issue_text.lower().split())
+    keywords = {k for k in keywords if len(k) > 3}
+    print(f"Keywords: {keywords}")
+    
+    relevant = {}
+    for path, content in files.items():
+        file_words = set(content.lower().split())
+        filename_words = set(path.lower().replace("/", " ").replace("_", " ").split())
+        if keywords & (file_words | filename_words):
+            relevant[path] = content
+    
+    print(f"Relevant files: {list(relevant.keys())}")
+    return relevant if relevant else files 
