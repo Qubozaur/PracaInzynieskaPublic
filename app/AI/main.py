@@ -3,11 +3,13 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from app.github_client import get_repo_python_files
 from app.handlers.issue_context import get_issue_context as fetch_issue_context
+from app.AI.pinecone_client import search_relevant_files
 
 load_dotenv()
 
 def run_issue_analysis(question: str, repo, issue) -> str:
-    files = get_repo_python_files(repo)
+    repo_name = repo.name
+    files = search_relevant_files(question, repo_name)
     files_text = "\n\n".join(
         [f"### {path}\n```python\n{content}\n```" for path, content in files.items()]
     ) if files else "Brak plików."
