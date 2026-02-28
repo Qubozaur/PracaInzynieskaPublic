@@ -1,4 +1,5 @@
 import os
+import threading
 from flask import Flask, request
 from app.github_client import get_github_integration
 from app.handlers.pull_request import handle_pull_request
@@ -8,12 +9,19 @@ app = Flask(__name__)
 git_integration = get_github_integration()
 
 
-@app.route("/", methods=['POST'])
+@app.route("/bot", methods=["POST"])
 def bot():
+    event_type = request.headers.get("X-GitHub-Event")
     payload = request.json
-    # handle_pull_request(payload, git_integration)
-    handle_issue(payload, git_integration)
-    return "ok"
+    owner = payload['repository']['owner']['login']
+    repo_name = payload['repository']['name']
+    
+    if event_type == "issues":
+        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+    elif event_type == "pull_request":
+        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+    
+    return "ok", 200
 
     
 

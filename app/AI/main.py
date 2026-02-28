@@ -1,36 +1,32 @@
-from typing import List
 from dotenv import load_dotenv
 from langchain.tools import tool
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
-from app.github_client import get_repo_python_files, get_github_connection, get_github_integration
+from app.github_client import get_repo_python_files, filter_relevant_files
 from app.handlers.issue_context import get_issue_context as fetch_issue_context
 
 load_dotenv()
 
-@tool
-def get_issue_context_tool(dummy: str = "") -> dict:
-    """Fetches the context of the most recent open GitHub issue. 
-    Returns title, body, author, labels and state of the issue."""
-    git_integration = get_github_integration()
-    git_connection, owner, repo_name = get_github_connection(git_integration)
-    repo = git_connection.get_repo(f"{owner}/{repo_name}")
-    issues = repo.get_issues(state="open")
-    issue = issues[0]
-    return fetch_issue_context(issue)
-
 def run_issue_analysis(question: str, repo) -> str:
+
+    @tool
+    def get_issue_context_tool(dummy: str = "") -> dict:
+        """Fetches the context of the most recent open GitHub issue. 
+        Returns title, body, author, labels and state of the issue."""
+        issues = repo.get_issues(state="open")
+        issue = issues[0]
+        return fetch_issue_context(issue)
+
     files = get_repo_python_files(repo)
+    files = filter_relevant_files(files, question)
     files_text = "\n\n".join(
         [f"### {path}\n```python\n{content}\n```" for path, content in files.items()]
     ) if files else "Brak plików."
 
     tools = [get_issue_context_tool]
     tools_map = {"get_issue_context_tool": get_issue_context_tool}
-
     llm = ChatOpenAI(model="gpt-4o", temperature=0)
     llm_with_tools = llm.bind_tools(tools)
-
     messages = [
         SystemMessage(content=(
             "You are a helpful assistant for GitHub users. "
@@ -40,14 +36,11 @@ def run_issue_analysis(question: str, repo) -> str:
         )),
         HumanMessage(content=question),
     ]
-
     while True:
         response = llm_with_tools.invoke(messages)
         messages.append(response)
-
         if not response.tool_calls:
             break
-
         for tool_call in response.tool_calls:
             tool_name = tool_call["name"]
             tool_args = tool_call["args"]
@@ -56,5 +49,4 @@ def run_issue_analysis(question: str, repo) -> str:
                 content=str(result),
                 tool_call_id=tool_call["id"]
             ))
-
     return response.content
