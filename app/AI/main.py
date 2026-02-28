@@ -10,6 +10,8 @@ load_dotenv()
 
 @tool
 def get_issue_context_tool(dummy: str = "") -> dict:
+    """Fetches the context of the most recent open GitHub issue. 
+    Returns title, body, author, labels and state of the issue."""
     git_integration = get_github_integration()
     git_connection, owner, repo_name = get_github_connection(git_integration)
     repo = git_connection.get_repo(f"{owner}/{repo_name}")
