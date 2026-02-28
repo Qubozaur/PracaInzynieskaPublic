@@ -13,6 +13,6 @@ def handle_issue(payload, git_integration, owner, repo_name):
     issue_number = payload["issue"]["number"]
     issue = repo.get_issue(number=issue_number)
     problem = issue.body
-    possible_solution = run_issue_analysis(problem, repo)
+    possible_solution = run_issue_analysis(problem, repo, issue)
     issue.create_comment(f"{possible_solution}")
     return True

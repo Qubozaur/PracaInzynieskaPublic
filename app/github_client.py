@@ -26,33 +26,15 @@ def get_github_connection(git_integration, owner, repo_name):
     return git_connection, owner, repo_name
 
 
-def get_repo_python_files(repo):  
+def get_repo_python_files(repo, max_files: int = 5) -> dict:
     python_files = {}
     contents = repo.get_contents("")
     while contents:
+        if len(python_files) >= max_files:
+            break
         file_content = contents.pop(0)
         if file_content.type == "dir":
             contents.extend(repo.get_contents(file_content.path))
         elif file_content.path.endswith(".py") and not file_content.path.endswith("__init__.py"):
             python_files[file_content.path] = file_content.decoded_content.decode("utf-8")
     return python_files
-
-
-def filter_relevant_files(files: dict, issue_text: str) -> dict:
-    if not issue_text:
-        print("issue_text is None or empty, returning all files")
-        return files
-    
-    keywords = set(issue_text.lower().split())
-    keywords = {k for k in keywords if len(k) > 3}
-    print(f"Keywords: {keywords}")
-    
-    relevant = {}
-    for path, content in files.items():
-        file_words = set(content.lower().split())
-        filename_words = set(path.lower().replace("/", " ").replace("_", " ").split())
-        if keywords & (file_words | filename_words):
-            relevant[path] = content
-    
-    print(f"Relevant files: {list(relevant.keys())}")
-    return relevant if relevant else files 
