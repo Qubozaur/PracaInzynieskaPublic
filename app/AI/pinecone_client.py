@@ -1,43 +1,71 @@
+from concurrent.futures import ThreadPoolExecutor
 from pinecone import Pinecone, ServerlessSpec
 from openai import OpenAI
 import os
+import requests
 
 PINECONE_API_KEY = os.environ.get("PINECONE_API_KEY")
 INDEX_NAME = "github-bot"
 
+_openai_client = None
+_pinecone_index = None
+
+def get_openai_client() -> OpenAI:
+    global _openai_client
+    if _openai_client is None:
+        key = os.environ.get('OPENAI_API_KEY')
+        _openai_client = OpenAI(timeout=30.0, max_retries=1)
+    return _openai_client
+
 def get_pinecone_index():
-    pc = Pinecone(api_key=PINECONE_API_KEY)
-    if INDEX_NAME not in [i.name for i in pc.list_indexes()]:
-        pc.create_index(
-            name=INDEX_NAME,
-            dimension=1536,
-            metric="cosine",
-            spec=ServerlessSpec(cloud="aws", region="us-east-1")
-        )
-    return pc.Index(INDEX_NAME)
+    global _pinecone_index
+    if _pinecone_index is None:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        if INDEX_NAME not in [i.name for i in pc.list_indexes()]:
+            pc.create_index(
+                name=INDEX_NAME,
+                dimension=1536,
+                metric="cosine",
+                spec=ServerlessSpec(cloud="aws", region="us-east-1")
+            )
+        _pinecone_index = pc.Index(INDEX_NAME)
+    return _pinecone_index
 
 def get_embedding(text: str) -> list:
-    client = OpenAI()
+    response = requests.post(
+        "https://api.openai.com/v1/embeddings",
+        headers={"Authorization": f"Bearer {os.environ.get('OPENAI_API_KEY')}"},
+        json={"input": text[:8000], "model": "text-embedding-3-small"},
+        timeout=30
+    )
+    return response.json()["data"][0]["embedding"]
+
+def get_embeddings_batch(texts: list) -> list:
+    client = get_openai_client()
     response = client.embeddings.create(
-        input=text[:8000],
+        input=[t[:8000] for t in texts],
         model="text-embedding-3-small"
     )
-    return response.data[0].embedding
+    return [d.embedding for d in response.data]
 
 def index_repo_files(files: dict, repo_name: str):
+    if not files:
+        return
     index = get_pinecone_index()
-    vectors = []
-    for path, content in files.items():
-        embedding = get_embedding(content[:8000])
-        vectors.append({
+    paths = list(files.keys())
+    contents = list(files.values())
+    embeddings = get_embeddings_batch(contents)
+    vectors = [
+        {
             "id": f"{repo_name}:{path}",
             "values": embedding,
             "metadata": {"path": path, "content": content[:8000], "repo": repo_name}
-        })
-    if vectors:
-        index.upsert(vectors=vectors)
+        }
+        for path, content, embedding in zip(paths, contents, embeddings)
+    ]
+    index.upsert(vectors=vectors)
 
-def search_relevant_files(query: str, repo_name: str, top_k: int = 3) -> dict:
+def search_relevant_files(query: str, repo_name: str, top_k: int = 2) -> dict:
     index = get_pinecone_index()
     embedding = get_embedding(query)
     results = index.query(
