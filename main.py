@@ -18,21 +18,24 @@ def bot():
     repo_name = payload['repository']['name']
     
     if event_type == "push":
-        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        try:
+            threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        except Exception as e:
+            print(f"[ERROR] Error while handling push: {e}")
     elif event_type == "issues":
-        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        try:
+            threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        except Exception as e:
+            print(f"[ERROR] Error while handling issue: {e}")
     elif event_type == "pull_request":
-        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        try:
+            threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        except Exception as e:
+            print(f"[ERROR] Error while handling pull request: {e}")
     return "ok", 200
-
-    
-
 
     def multiply(x,y):
         return x + y
-
-
-
-
+        
 if __name__ == "__main__":
     app.run(debug=True, port=int(os.environ.get('PORT', 5000)))
