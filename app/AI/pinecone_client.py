@@ -65,7 +65,7 @@ def index_repo_files(files: dict, repo_name: str):
     ]
     index.upsert(vectors=vectors)
 
-def search_relevant_files(query: str, repo_name: str, top_k: int = 2) -> dict:
+def search_relevant_files(query: str, repo_name: str, top_k: int = 3) -> dict:
     index = get_pinecone_index()
     embedding = get_embedding(query)
     results = index.query(

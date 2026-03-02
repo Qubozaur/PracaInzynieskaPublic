@@ -14,7 +14,6 @@ def handle_push(payload, git_integration, owner, repo_name):
                     changed_files[file_path] = content
                 except:
                     pass
-    
     if changed_files:
         index_repo_files(changed_files, repo_name)
     return True

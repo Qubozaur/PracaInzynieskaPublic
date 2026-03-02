@@ -1,4 +1,4 @@
-from app.AI.main import run_issue_analysis
+from app.AI.issue_analysis import run_issue_analysis
 from app.github_client import get_github_connection
 import threading
 
@@ -8,10 +8,12 @@ _lock = threading.Lock()
 def handle_issue(payload, git_integration, owner, repo_name):
     if payload.get("action") != "opened":
         return False
+
     if "issue" not in payload:
         return False
 
     issue_id = payload["issue"]["id"]
+    
     with _lock:
         if issue_id in _processed_issues:
             print(f"[SKIP] Issue {issue_id} already processing")
