@@ -1,7 +1,9 @@
 import time
+import threading
 from app.AI.pull_request_analysis import run_pull_request_analysis
 from app.github_client import get_github_connection
-import threading
+from app.firestore.main import log_pull
+
 
 _processed_issues = set()
 _lock = threading.Lock()
@@ -9,6 +11,8 @@ _lock = threading.Lock()
 def handle_pull_request(payload, git_integration, owner, repo_name):
     print("======HANDLE PULL REQUEST======")
     start_function = time.perf_counter()
+    timings = {}
+
     if payload.get("action") != "opened":
         return False
 
@@ -27,26 +31,28 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
     
     start = time.perf_counter()
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
+    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
+    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
+
     if git_connection is None:
+        log_pull(pr_id, pr_number, owner, repo_name, "error", timings, "github_connection_failed")
         return False
-    end = time.perf_counter()
-    print(f"[INFO] Get github connection: {end-start:0.2f} seconds")
 
     try:
         start = time.perf_counter()
         repo = git_connection.get_repo(f"{owner}/{repo_name}")
-        end = time.perf_counter()
-        print(f"[INFO] Get repo: {end-start:0.2f} seconds")
+        timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get repo: {timings['get_repo']} seconds")
 
         start = time.perf_counter()
         pr = repo.get_pull(pr_number)
-        end = time.perf_counter()
-        print(f"[INFO] Get pull number: {end-start:0.2f} seconds")
+        timings["get_pull_request_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get pull number: {timings['get_pull_request_ms']} seconds")
         
         start = time.perf_counter()
         files = pr.get_files()
-        end = time.perf_counter()
-        print(f"[INFO] Get diff files: {end-start:0.2f} seconds")
+        timings["get_diff_files_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get diff files: {timings['get_diff_files_ms']} seconds")
         
         diff = "\n".join([
             f"### {f.filename}\n{f.patch}" 
@@ -59,19 +65,23 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
         
         start = time.perf_counter()
         pull_request_comment = run_pull_request_analysis(diff, repo, pr)
-        end = time.perf_counter()
-        print(f"[INFO] LLM issue analysis: {end-start:0.2f} seconds")
+        timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] LLM pull request analysis: {timings['llm_analysis']} seconds")
 
         if pull_request_comment:
             start = time.perf_counter()
             pr.create_issue_comment(pull_request_comment)
-            end = time.perf_counter()
-            print(f"[INFO] Issue create comment: {end-start:0.2f} seconds")
+            timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
+            print(f"[INFO] Issue create comment: {timings['create_comment']} seconds")
         
-        end_function = time.perf_counter()
-        print(f"[INFO] Function runtime: {end_function-start_function:0.2f} seconds")
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[INFO] Function runtime: {timings['total']} seconds")
+
+        log_pull(pr_id, pr_number, owner, repo_name, "succes", timings,)
         return True
 
     except Exception as e:
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling pull request {e}")
+        log_pull(pr_id, pr_number, owner, repo_name, "error", timings, str(e))
         return False
