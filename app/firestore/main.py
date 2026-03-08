@@ -6,7 +6,7 @@ from google.cloud import firestore
 db = firestore.Client()
 
 
-def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=None):
+def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=None, message=None):
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {
@@ -19,6 +19,7 @@ def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=N
             "status":       status,
             "error":        error,
             "timings_ms":   timings,
+            "message":      message,
         }
         (
             db.collection("issue_logs").document(day_key).collection("events").add(doc)
@@ -44,7 +45,7 @@ def log_push(owner, repo_name, status, timings, error=None, changed_files_count=
     except Exception as e:
         print(f"[WARN] Firestore log_push failed: {e}")
 
-def log_pull(pull_request_id, pull_request_number, owner, repo_name, status, timings, error=None):
+def log_pull(pull_request_id, pull_request_number, owner, repo_name, status, timings, error=None, message=None):
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {
@@ -57,6 +58,7 @@ def log_pull(pull_request_id, pull_request_number, owner, repo_name, status, tim
             "status":           status,
             "error":            error,
             "timings_ms":       timings,
+            "message":      message,
         }
         (
             db.collection("pull_request_logs").document(day_key).collection("events").add(doc)

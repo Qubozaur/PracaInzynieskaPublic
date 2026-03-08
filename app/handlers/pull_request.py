@@ -16,18 +16,18 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
     if payload.get("action") != "opened":
         return False
 
-    pr_data = payload.get("pull_request")
-    pr_id = payload["pull_request"]["id"]
-    pr_number = pr_data.get("number")
+    pull_request_data = payload.get("pull_request")
+    pull_request_id = payload["pull_request"]["id"]
+    pull_request_number = pull_request_data.get("number")
 
     
-    if not pr_data or not pr_id or not pr_number:
+    if not pull_request_data or not pull_request_id or not pull_request_number:
         return False
 
     with _lock:
-        if pr_id in _processed_issues:
+        if pull_request_id in _processed_issues:
             return False
-        _processed_issues.add(pr_id)
+        _processed_issues.add(pull_request_id)
     
     start = time.perf_counter()
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
@@ -35,7 +35,7 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
     print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
 
     if git_connection is None:
-        log_pull(pr_id, pr_number, owner, repo_name, "error", timings, "github_connection_failed")
+        log_pull(pull_request_id=pull_request_id, pull_request_number=pull_request_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
         return False
 
     try:
@@ -45,7 +45,7 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
         print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
 
         start = time.perf_counter()
-        pr = repo.get_pull(pr_number)
+        pr = repo.get_pull(pull_request_number)
         timings["get_pull_request_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get pull number: {timings['get_pull_request_ms']} seconds")
         
@@ -77,11 +77,11 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_pull(pr_id, pr_number, owner, repo_name, "success", timings)
+        log_pull(pull_request_id=pull_request_id, pull_request_number=pull_request_number, owner=owner, repo_name=repo_name, status="success", timings=timings, message=str(pull_request_comment))
         return True
 
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling pull request {e}")
-        log_pull(pr_id, pr_number, owner, repo_name, "error", timings, str(e))
+        log_pull(pull_request_id=pull_request_id, pull_request_number=pull_request_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e))
         return False

@@ -10,7 +10,7 @@ def handle_push(payload, git_integration, owner, repo_name):
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
 
     if git_connection is None:
-        log_push(owner, repo_name, "error", {}, "github_connection_failed", changed_files_count=0)
+        log_push(owner=owner, repo_name=repo_name, status="error", timings={}, error="github_connection_failed", changed_files_count=0)
         return False
 
     try:
@@ -37,11 +37,11 @@ def handle_push(payload, git_integration, owner, repo_name):
         
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
 
-        log_push(owner, repo_name, "succes", timings, changed_files_count=len(changed_files))
+        log_push(owner=owner, repo_name=repo_name, status="succes", timings=timings, changed_files_count=len(changed_files))
         return True
     
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function) * 1000, 2)
         print(f"[ERROR] Error while handling push: {e}")
-        log_push(owner, repo_name, "error", timings, str(e), changed_files_count=0)
+        log_push(owner=owner, repo_name=repo_name, status="succes", timings=timings, error=str(e), changed_files_count=0)
         return False

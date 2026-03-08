@@ -34,35 +34,35 @@ def handle_issue(payload, git_integration, owner, repo_name):
     print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
 
     if git_connection is None:
-        log_issue(issue_id, issue_number, owner, repo_name, "error", timings, "github_connection_failed")
+        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
         return False
 
     try:
         start = time.perf_counter()
         repo = git_connection.get_repo(f"{owner}/{repo_name}")
         timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] Get repo: {timings['get_repo']} seconds")
+        print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
         
         start = time.perf_counter()
         issue = repo.get_issue(number=issue_number)
         timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] Get issue number: {timings['get_issue']} seconds")
+        print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
         
         start = time.perf_counter()
         possible_solution = run_issue_analysis(problem, repo, issue)
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] LLM issue analysis: {timings['llm_analysis']} seconds")
+        print(f"[INFO] LLM issue analysis: {timings['llm_analysis_ms']} seconds")
 
         if possible_solution:
             start = time.perf_counter()
             issue.create_comment(possible_solution)
             timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
-            print(f"[INFO] Issue create comment: {timings['create_comment']} seconds")
+            print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
         
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
-        print(f"[INFO] Function runtime: {timings['total']} seconds")
+        print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_issue(issue_id, issue_number, owner, repo_name, "succes", timings)
+        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings, message=possible_solution)
         return True
 
     except Exception as e:
