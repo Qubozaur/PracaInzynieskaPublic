@@ -42,7 +42,7 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
         start = time.perf_counter()
         repo = git_connection.get_repo(f"{owner}/{repo_name}")
         timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] Get repo: {timings['get_repo']} seconds")
+        print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
 
         start = time.perf_counter()
         pr = repo.get_pull(pr_number)
@@ -66,18 +66,18 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
         start = time.perf_counter()
         pull_request_comment = run_pull_request_analysis(diff, repo, pr)
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] LLM pull request analysis: {timings['llm_analysis']} seconds")
+        print(f"[INFO] LLM pull request analysis: {timings['llm_analysis_ms']} seconds")
 
         if pull_request_comment:
             start = time.perf_counter()
             pr.create_issue_comment(pull_request_comment)
             timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
-            print(f"[INFO] Issue create comment: {timings['create_comment']} seconds")
+            print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
         
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
-        print(f"[INFO] Function runtime: {timings['total']} seconds")
+        print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_pull(pr_id, pr_number, owner, repo_name, "succes", timings,)
+        log_pull(pr_id, pr_number, owner, repo_name, "success", timings)
         return True
 
     except Exception as e:
