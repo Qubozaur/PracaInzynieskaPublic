@@ -29,8 +29,8 @@ def run_pull_request_analysis(question: str, repo, pull_request, model_type: str
 
     pull_request_context = fetch_pull_request_context(pull_request)
     response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {os.environ.get('OPENAI_API_KEY')}"},
+        "https://openrouter.ai/api/v1/chat/completions", 
+        headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},  
         json={
             "model": model_type,
             "temperature": 0,

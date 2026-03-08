@@ -19,7 +19,7 @@ def fetch_issue_context(issue):
         "state": issue.state,                               # status
     }
 
-def run_issue_analysis(question: str, repo, issue, model_type: str = "gpt-4o-mini") -> str:
+def run_issue_analysis(question: str, repo, issue, model_type: str = "anthropic/claude-sonnet-4-6") -> str:
     repo_name = repo.name
     files = search_relevant_files(question, repo_name)
     files_text = "\n\n".join(
@@ -27,8 +27,8 @@ def run_issue_analysis(question: str, repo, issue, model_type: str = "gpt-4o-min
     ) if files else "Brak plików."
     issue_context = fetch_issue_context(issue)
     response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {os.environ.get('OPENAI_API_KEY')}"},
+        "https://openrouter.ai/api/v1/chat/completions", 
+        headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},  
         json={
             "model": model_type,
             "temperature": 0,

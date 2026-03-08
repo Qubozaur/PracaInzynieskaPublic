@@ -10,6 +10,8 @@ app = Flask(__name__)
 git_integration = get_github_integration()
 
 
+ACTIVE_MODEL = os.environ.get("MODEL_TYPE", "anthropic/claude-sonnet-4-6")
+
 @app.route("/bot", methods=["POST"])
 def bot():
     event_type = request.headers.get("X-GitHub-Event")
@@ -18,11 +20,12 @@ def bot():
     repo_name = payload['repository']['name']
     
     if event_type == "push":
-        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
     elif event_type == "issues":
-        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
     elif event_type == "pull_request":
-        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
+    
     return "ok", 200
 
     
