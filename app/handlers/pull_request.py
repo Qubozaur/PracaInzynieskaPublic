@@ -8,7 +8,7 @@ from app.firestore.main import log_pull
 _processed_issues = set()
 _lock = threading.Lock()
 
-def handle_pull_request(payload, git_integration, owner, repo_name):
+def handle_pull_request(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini"):
     print("======HANDLE PULL REQUEST======")
     start_function = time.perf_counter()
     timings = {}
@@ -64,7 +64,7 @@ def handle_pull_request(payload, git_integration, owner, repo_name):
             return False
         
         start = time.perf_counter()
-        pull_request_comment = run_pull_request_analysis(diff, repo, pr)
+        pull_request_comment = run_pull_request_analysis(diff, repo, pr, model_type)
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM pull request analysis: {timings['llm_analysis_ms']} seconds")
 

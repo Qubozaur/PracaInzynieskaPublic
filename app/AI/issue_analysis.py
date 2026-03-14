@@ -3,29 +3,27 @@ import requests
 from dotenv import load_dotenv
 from app.AI.pinecone_client import search_relevant_files, get_pinecone_index, get_openai_client
 
-load_dotenv()
 get_pinecone_index()
 get_openai_client()
 
-
-#========================================== ISSUE ANALYSIS ==========================================
-
 def fetch_issue_context(issue):    
     return {
-        "title": issue.title,                               # tytuł issue          
-        "body": issue.body,                                 # pobiera treść z issue
-        "author": issue.user.login,                         # autor 
-        "labels": [label.name for label in issue.labels],   # labele
-        "state": issue.state,                               # status
+        "title": issue.title,
+        "body": issue.body,
+        "author": issue.user.login,
+        "labels": [label.name for label in issue.labels],
+        "state": issue.state,
     }
 
-def run_issue_analysis(question: str, repo, issue, model_type: str = "anthropic/claude-sonnet-4-6") -> str:
+def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini") -> str:
     repo_name = repo.name
     files = search_relevant_files(question, repo_name)
     files_text = "\n\n".join(
         [f"### {path}\n```python\n{content}\n```" for path, content in files.items()]
     ) if files else "Brak plików."
+    
     issue_context = fetch_issue_context(issue)
+    
     response = requests.post(
         "https://openrouter.ai/api/v1/chat/completions", 
         headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},  
@@ -47,4 +45,6 @@ def run_issue_analysis(question: str, repo, issue, model_type: str = "anthropic/
         },
         timeout=60
     )
-    return response.json()["choices"][0]["message"]["content"]
+
+    response_json = response.json()
+    return response_json["choices"][0]["message"]["content"]

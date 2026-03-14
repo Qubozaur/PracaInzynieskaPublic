@@ -19,7 +19,7 @@ def fetch_pull_request_context(pull_request):
         "state": pull_request.state,
     }
 
-def run_pull_request_analysis(question: str, repo, pull_request, model_type: str = "gpt-4o-mini") -> str:
+def run_pull_request_analysis(question: str, repo, pull_request, model_type = "gpt-4o-mini") -> str:
     
     repo_name = repo.name
     files = search_relevant_files(question, repo_name)

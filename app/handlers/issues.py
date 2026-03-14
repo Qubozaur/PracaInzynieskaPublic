@@ -8,11 +8,10 @@ from app.firestore.main import log_issue
 _processed_issues = set()
 _lock = threading.Lock()
 
-def handle_issue(payload, git_integration, owner, repo_name):
+def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini"):
     print("======HANDLE ISSUE======")
     start_function = time.perf_counter()
     timings = {}
-
     if payload.get("action") != "opened":
         return False
     
@@ -36,7 +35,7 @@ def handle_issue(payload, git_integration, owner, repo_name):
     if git_connection is None:
         log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
         return False
-
+        
     try:
         start = time.perf_counter()
         repo = git_connection.get_repo(f"{owner}/{repo_name}")
@@ -49,10 +48,9 @@ def handle_issue(payload, git_integration, owner, repo_name):
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
         
         start = time.perf_counter()
-        possible_solution = run_issue_analysis(problem, repo, issue)
+        possible_solution = run_issue_analysis(problem, repo, issue, model_type)
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM issue analysis: {timings['llm_analysis_ms']} seconds")
-
         if possible_solution:
             start = time.perf_counter()
             issue.create_comment(possible_solution)
