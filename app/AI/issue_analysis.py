@@ -15,6 +15,32 @@ def fetch_issue_context(issue):
         "state": issue.state,
     }
 
+SYSTEM_PROMPT = """
+You are a helpful assistant for GitHub users.
+Based on the issue and the repository files below, suggest a solution.
+
+## Rules
+1. Write a short explanation (max 5 sentences) describing what the problem is and how you plan to fix it.
+2. If the fix requires code changes, output EACH changed file using EXACTLY this format:
+
+`path/to/file.py`
+```python
+# full corrected file content here
+```
+
+- The path must match the original file path from the repository.
+- Always output the FULL file content, not just the changed lines.
+- If multiple files need changes, repeat the block for each file.
+- If no code change is needed, skip the code blocks entirely.
+
+## Context
+Issue: {issue_context}
+
+Repository files:
+{files_text}
+"""
+
+
 def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini") -> str:
     repo_name = repo.name
     files = search_relevant_files(question, repo_name)
@@ -24,6 +50,11 @@ def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini") -> str:
     
     issue_context = fetch_issue_context(issue)
     
+    system_prompt = SYSTEM_PROMPT.format(
+        issue_context=issue_context,
+        files_text=files_text,
+    )
+
     response = requests.post(
         "https://openrouter.ai/api/v1/chat/completions", 
         headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},  
@@ -31,20 +62,13 @@ def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini") -> str:
             "model": model_type,
             "temperature": 0,
             "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a helpful assistant for GitHub users. "
-                        "Based on the issue and the repository files below, suggest a solution in max 5 sentences.\n\n"
-                        f"Issue context:\n{issue_context}\n\n"
-                        f"Repository files:\n{files_text}"
-                    )
-                },
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": question}
             ]
         },
         timeout=60
     )
 
+    response.raise_for_status()
     response_json = response.json()
     return response_json["choices"][0]["message"]["content"]

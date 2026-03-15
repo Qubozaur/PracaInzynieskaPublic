@@ -6,7 +6,7 @@ import threading
 from flask import Flask, request
 from app.github_client import get_github_integration
 from app.handlers.pull_request import handle_pull_request
-from app.handlers.issues import handle_issue
+from app.handlers.issues import handle_issue, handle_issue_comment
 from app.handlers.push import handle_push
 
 app = Flask(__name__)
@@ -28,7 +28,8 @@ def bot():
         threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
     elif event_type == "pull_request":                  # zdarzenia z pull requestami
         threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
-    
+    elif event_type == "issue_comment":                 # odpwoedzi na komentarze
+        threading.Thread(target=handle_issue_comment, args=(payload, git_integration, owner, repo_name), daemon=False).start()
     return "ok", 200
 
     
