@@ -33,6 +33,7 @@ Based on the issue and the repository files below, suggest a solution.
 - If multiple files need changes, repeat the block for each file.
 - If no code change is needed, skip the code blocks entirely.
 
+At the and ask a question if user want to implement that changes yes/no response
 ## Context
 Issue: {issue_context}
 

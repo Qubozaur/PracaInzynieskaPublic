@@ -23,7 +23,7 @@ def bot():
     repo_name = payload['repository']['name']          # nazwa repozytorium 
     
     if event_type == "push":                            # zdarzenie typu push (nowe commity)
-        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()    # daemon = False, żeby python nie kończył ich działania nawet po zakończniu głównego wątku 
+        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()    # daemon = False, żeby python nie kończył ich działania nawet po zakończniu głównego wątku 
     elif event_type == "issues":                        # zdarzenia zwiazane z issue
         threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
     elif event_type == "pull_request":                  # zdarzenia z pull requestami

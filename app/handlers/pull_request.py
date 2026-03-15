@@ -5,16 +5,14 @@ from app.github_client import get_github_connection
 from app.firestore.main import log_pull
 
 
-_processed_issues = set()
-_lock = threading.Lock()
-
 def handle_pull_request(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini"):
-    print("======HANDLE PULL REQUEST======")
     start_function = time.perf_counter()
     timings = {}
 
     if payload.get("action") != "opened":
         return False
+
+    print("======HANDLE PULL REQUEST======")
 
     pull_request_data = payload.get("pull_request")
     pull_request_id = payload["pull_request"]["id"]
@@ -24,11 +22,6 @@ def handle_pull_request(payload, git_integration, owner, repo_name, model_type="
     if not pull_request_data or not pull_request_id or not pull_request_number:
         return False
 
-    with _lock:
-        if pull_request_id in _processed_issues:
-            return False
-        _processed_issues.add(pull_request_id)
-    
     start = time.perf_counter()
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
     timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
