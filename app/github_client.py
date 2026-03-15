@@ -17,6 +17,7 @@ def get_github_integration():
         _git_integration = GithubIntegration(app_id, app_key)
     return _git_integration
 
+
 def get_github_connection(git_integration, owner, repo_name):
     """
     Tworzy połączenie repozytorium przy użyciu GithubApp
@@ -33,6 +34,7 @@ def get_github_connection(git_integration, owner, repo_name):
     acces_token = git_integration.get_access_token(installation.id).token  # Generuje tymczasowy access token 
     git_connection = Github(login_or_token= acces_token)                   # Tworzy obiekt połącznia z Github API
     return git_connection, owner, repo_name                                # Zwraca co potrzebne
+
 
 def get_repo_python_files(repo, max_files: int = 3) -> dict:
     """
