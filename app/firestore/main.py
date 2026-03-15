@@ -1,12 +1,29 @@
 import uuid
 from datetime import datetime, timezone
-
 from google.cloud import firestore
 
 db = firestore.Client()
 
+def set_issue_ignored(issue_id: int, ignored: bool):
+    """Ustawia lub usuwa flagę ignored dla danego issue w Firestore."""
+    db = firestore.Client()
+    doc_ref = db.collection("ignored_issues").document(str(issue_id))
+    if ignored:
+        doc_ref.set({"ignored": True})
+    else:
+        doc_ref.delete()
 
+
+def is_issue_ignored(issue_id: int) -> bool:
+    """Zwraca True jeśli issue ma ustawioną flagę ignored w Firestore."""
+    db = firestore.Client()
+    doc_ref = db.collection("ignored_issues").document(str(issue_id))
+    doc = doc_ref.get()
+    return doc.exists and doc.to_dict().get("ignored", False)
+
+    
 def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=None, message=None):
+    """ Logowanie do firestore dla issue """
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {
@@ -29,6 +46,7 @@ def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=N
 
 
 def log_push(owner, repo_name, status, timings, error=None, changed_files_count=0):
+    """ Logowanie do Firestore dla pusha """
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {
@@ -45,7 +63,9 @@ def log_push(owner, repo_name, status, timings, error=None, changed_files_count=
     except Exception as e:
         print(f"[WARN] Firestore log_push failed: {e}")
 
+
 def log_pull(pull_request_id, pull_request_number, owner, repo_name, status, timings, error=None, message=None):
+    """ Logowanie do Firestore dla Merge Pulla """
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {
@@ -68,6 +88,7 @@ def log_pull(pull_request_id, pull_request_number, owner, repo_name, status, tim
 
 
 def log_issue_comment(issue_id, issue_number, owner, repo_name, status, timings, error=None):
+    """ Logowanie dla komentarza dla issue """
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         doc = {

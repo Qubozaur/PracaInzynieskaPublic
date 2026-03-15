@@ -6,15 +6,6 @@ from app.AI.pinecone_client import search_relevant_files, get_pinecone_index, ge
 get_pinecone_index()
 get_openai_client()
 
-def fetch_issue_context(issue):    
-    return {
-        "title": issue.title,
-        "body": issue.body,
-        "author": issue.user.login,
-        "labels": [label.name for label in issue.labels],
-        "state": issue.state,
-    }
-
 SYSTEM_PROMPT = """
 You are a helpful assistant for GitHub users.
 Based on the issue and the repository files below, suggest a solution.
@@ -34,42 +25,62 @@ Based on the issue and the repository files below, suggest a solution.
 - If no code change is needed, skip the code blocks entirely.
 
 At the and ask a question if user want to implement that changes yes/no response
+Say that user can stop or resume bot using stop/resume response
 ## Context
 Issue: {issue_context}
-
-Repository files:
-{files_text}
+Repository files: {files_text}
 """
 
 
-def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini") -> str:
-    repo_name = repo.name
-    files = search_relevant_files(question, repo_name)
-    files_text = "\n\n".join(
+def fetch_issue_context(issue):
+    """
+    Funkcja zwracająca cały kontekst issue.
+
+    Parametry:
+        issue - issue
+
+    Zwraca:
+        słownik{
+            title, body, author, labels, state
+        }
+    """
+    return {
+        "title": issue.title,
+        "body": issue.body,
+        "author": issue.user.login,
+        "labels": [label.name for label in issue.labels],
+        "state": issue.state,
+    }
+
+
+def run_issue_analysis(question, repo, issue, model_type="gpt-4o-mini", temperature = 0) -> str:
+    repo_name = repo.name                                                               # nazwa repozytorium (potrzebna do wyszukiwania w indeksie wektorowym)
+    files = search_relevant_files(question, repo_name)                                  # wyszukiwanie plików najbardziej powiązanych z pytaniem, wykorzystuje wyszukiwanie semantyczne (embedding + Pinecone)
+    files_text = "\n\n".join(                                                           # konwersja znalezionych plików do formatu tekstowego do promptu
         [f"### {path}\n```python\n{content}\n```" for path, content in files.items()]
     ) if files else "Brak plików."
     
-    issue_context = fetch_issue_context(issue)
+    issue_context = fetch_issue_context(issue)                                          # pobranie kontekstu 
     
-    system_prompt = SYSTEM_PROMPT.format(
-        issue_context=issue_context,
-        files_text=files_text,
-    )
+    system_prompt = SYSTEM_PROMPT.format(                                               # budowa promptu systemowego dla modelu
+        issue_context=issue_context,                                                    # SYSTEM_PROMPT to template zawierający placeholdery:
+        files_text=files_text,                                                          # {issue_context} oraz {files_text}
+    )   
 
-    response = requests.post(
+    response = requests.post(                                                           # wysłanie zapytania do API OpenRouter (pośrednik dla modeli LLM)
         "https://openrouter.ai/api/v1/chat/completions", 
-        headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},  
-        json={
+        headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},    # autoryzacja API
+        json={                                                                          # dane zapytania
             "model": model_type,
-            "temperature": 0,
+            "temperature": temperature,
             "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": question}
+                {"role": "system", "content": system_prompt},                           # prompt systemowy zawierający kontekst repozytorium
+                {"role": "user", "content": question}                                   # zapytanie użytkownika 
             ]
         },
         timeout=60
     )
 
-    response.raise_for_status()
-    response_json = response.json()
-    return response_json["choices"][0]["message"]["content"]
+    response.raise_for_status()                                                         # jeśli API zwróci błąd HTTP to wyrzuci wyjątejk
+    response_json = response.json()                                                     # parsowanie odpowiedzi JSON
+    return response_json["choices"][0]["message"]["content"]                            # zwrócenie treści odpowiedzi modelu

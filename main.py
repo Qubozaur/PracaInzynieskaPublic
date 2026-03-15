@@ -10,7 +10,7 @@ from app.handlers.issues import handle_issue, handle_issue_comment
 from app.handlers.push import handle_push
 
 app = Flask(__name__)
-git_integration = get_github_integration()             # 
+git_integration = get_github_integration()             # zwraca obiekt typu GithubIntegration
 
 
 ACTIVE_MODEL = "anthropic/claude-sonnet-4-6"           # domyslny model do analizy
@@ -25,9 +25,9 @@ def bot():
     if event_type == "push":                            # zdarzenie typu push (nowe commity)
         threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()    # daemon = False, żeby python nie kończył ich działania nawet po zakończniu głównego wątku 
     elif event_type == "issues":                        # zdarzenia zwiazane z issue
-        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
+        threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL, 0), daemon=False).start()
     elif event_type == "pull_request":                  # zdarzenia z pull requestami
-        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL), daemon=False).start()
+        threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL, 0), daemon=False).start()
     elif event_type == "issue_comment":                 # odpwoedzi na komentarze
         threading.Thread(target=handle_issue_comment, args=(payload, git_integration, owner, repo_name), daemon=False).start()
     return "ok", 200

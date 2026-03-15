@@ -1,140 +1,192 @@
-import threading
 import time
-from tokenize import Comment
 from app.AI.issue_analysis import run_issue_analysis
 from app.github_client import get_github_connection
-from app.firestore.main import log_issue, log_issue_comment
+from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored
 from app.utils.code_extraction import extract_code_changes
 from app.utils.create_changed_branch import create_branch_with_changes
 
 
-def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini"):
-    start_function = time.perf_counter()
-    timings = {}
-    if payload.get("action") != "opened":
+def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature = 0):
+    """
+    Funkcja obsługująca całą otoczkę generowania odpowiedzi.
+    Szuka issue, loguje, liczy czasy, zapisuje do Firestore, tworzy comment
+
+    Parametry:
+        payload - response od Github API
+        git_integration - obiekt
+        owner - właściciel repozytorium 
+        repo_name - nazwa repozytroium 
+        model_type - typ modelu wykorzystwyany do tworzenia odpowiedzi
+        temperature - domyślnie 0 (skala 0 - 1), zakres kreatywności odpoweidzi modelu
+
+    Zwraca: 
+        True - Wykonanie poprawne
+        False - Błąd w działaniu
+    """
+    start_function = time.perf_counter()       # zaczyna liczyć czas wykonywania się funkcji
+    timings = {}                               # słownik, który trzyma wszystkie ważne czasy wywołań 
+    if payload.get("action") != "opened":      # jeśli akcja issue jest inna niż otwarta zwraca False i kończy działanie
         return False
     
-    if "issue" not in payload:
+    if "issue" not in payload:                 # jeśli issue nie ma w payload, zwraca Falase i kończy działanie 
         return False
     
-    print("======HANDLE ISSUE======")
+    print("======HANDLE ISSUE======")          # logowanie w Google Cloud console dla widoczności 
 
-    issue_id = payload["issue"]["id"]
-    issue_number = payload["issue"]["number"]
-    problem = payload["issue"]["body"]
+    issue_id = payload["issue"]["id"]          # pobiera id issue z payload
+    issue_number = payload["issue"]["number"]  # pobiera numer issue z payload 
+    problem = payload["issue"]["body"]         # pobiera dokładny komentarz z danego issue 
 
-    start = time.perf_counter()
-    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
-    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
-    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
+    start = time.perf_counter()                # zaczyna liczyć dla get_github_connection
+    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name) # zwraca git_connection, ownera i repo_name
+    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)                   # zapisuje czas w timings w dalszym kodzie nie bede tego komentować 
+    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")           # logging w Google Cloud console dla widoczności 
 
-    if git_connection is None:
+    if git_connection is None:                                                                  # jeśli nie ma obiektu git_connection to loguje to w Google Cloud Firestore, kończy działanie 
         log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
         return False
         
     try:
-        start = time.perf_counter()
-        repo = git_connection.get_repo(f"{owner}/{repo_name}")
+        start = time.perf_counter()                                                             
+        repo = git_connection.get_repo(f"{owner}/{repo_name}")                                  # pobiera bardzo duży response z danymi o repozytorium 
         timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
         
         start = time.perf_counter()
-        issue = repo.get_issue(number=issue_number)
+        issue = repo.get_issue(number=issue_number)                                             # szuka issue z repo a danym numerze, który został pobarny wcześniej 
         timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
         
         start = time.perf_counter()
-        possible_solution = run_issue_analysis(problem, repo, issue, model_type)
+        possible_solution = run_issue_analysis(problem, repo, issue, model_type, temperature)                # zwraca analizę problemu wygenerowaną przez LLM
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM issue analysis: {timings['llm_analysis_ms']} seconds")
-        if possible_solution:
+        if possible_solution:                                                                   # jeśli taka analiza została wykonana poprawnie
             start = time.perf_counter()
-            issue.create_comment(possible_solution)
+            issue.create_comment(possible_solution)                                             # bot tworzy nowy komentarz w issue
             timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
             print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
         
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings, message=possible_solution)
-        return True
+        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings, message=possible_solution) # zapis do Firestore 
+        return True                                                                             # jeśli się wszystko wykona sukces 
 
-    except Exception as e:
+    except Exception as e:                                                                      # prosty error handling
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling issue {e}")
-        log_issue(issue_id, issue_number, owner, repo_name, "error", timings, str(e))
+        log_issue(issue_id, issue_number, owner, repo_name, "error", timings, str(e))           # zapis do Firestore 
         return False
 
 
 def handle_issue_comment(payload, git_integration, owner, repo_name):
+    """
+    Funkcja ogarniająca odpowiedzi użytkowników do bota.
+    Obsługuje podstawowe odpowiedzi jak yes/no/stop/resume
+    yes- tworzy nowy branch ze zmianami 
+    no - nie robi tego 
+    stop - wyłącza działanie bota dla danego issue ( zrobione dla użytkowików QuL improvement, jeśli chciliby podyskutować)
+    resume - włącza działanie bota
+
+    Parametry:
+        payload - respone od Github API
+        git_integration - obiekt integracji z Githubem
+        owner - właściciel repozytorium
+        repo_name - nazwa repozytorium 
+
+    Zwraca: 
+        nic 
+    """
     start_function = time.perf_counter()
     timings = {}
-    if payload.get("action") != "created":
+    if payload.get("action") != "created":                        # jeśli akcja nie jest created, zwraca False i kończy działanie 
         return False
     
-    if "issue" not in payload or "comment" not in payload:
+    if "issue" not in payload or "comment" not in payload:        # jeśli nie ma issue w payload albo komentarza, zwraca False i kończy działanie
         return False
 
-    print("======HANDLE ISSUE COMMENT=======")
+    print("======HANDLE ISSUE COMMENT=======")                    # logowanie w Google Cloud console 
 
-    issue_data = payload["issue"]
-    issue_number = payload["issue"]["number"]
-    issue_id = payload["issue"]["id"]
-    comment = payload["comment"]
-    comment_body = comment["body"].strip().lower()
-    issue_author = issue_data["user"]["login"]
-    comment_author = comment["user"]["login"]
+    issue_data = payload["issue"]                                 # pobiera z payloada indormację o issue
+    issue_number = payload["issue"]["number"]                     # pobiera z payload numer issue
+    issue_id = payload["issue"]["id"]                             # analogicznie id 
+    comment = payload["comment"]                                  # komentarz 
+    comment_body = comment["body"].strip().lower()                # zawartość komentarza usuwa znaki białe, zmiejsza litery do małysz 
+    issue_author = issue_data["user"]["login"]                    # pobiera autora issue 
+    comment_author = comment["user"]["login"]                     # pobiera autora komentarza issue, tylko on może zakcepotwać propozycje refactoringu issue
 
-    if comment_body not in ("yes", "no"):
+    if comment_body not in ("yes", "no", "stop", "resume"):                 # komentarz musi przyjmować wartości yes lub no lub stop w celu zatzrymania generowania brancha. Nie jest to mądre ale później to zmienie na admina czy coś  
         return False
 
-    if issue_author != comment_author:
+    if issue_author != comment_author:                            # jeśli autorem issue nie jest autor komentarza to nie możę on zaakceptować sugestii refaktoringu, zwraca False i kończy działanie 
         print(f"[INFO] Comment by {comment_author}, but issue opened by {issue_author} — skipping")
         return False
 
+    if is_issue_ignored(issue_id) and comment_body != "resume":
+        print(f"[INFO] Issue {issue_number} is ignored skipping")
+        return False
+
     start = time.perf_counter()
-    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
+    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)        # zwraca git_connection, ownera i repo_name
     timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
     print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
 
     if git_connection is None:
-        log_issue_comment(issue_id=issue_id, issue_number=issue_number, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
+        log_issue_comment(issue_id=issue_id, issue_number=issue_number, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed") # logowanie w Firestore
         return False
 
     try:
         start = time.perf_counter()
-        repo = git_connection.get_repo(f"{owner}/{repo_name}")
+        repo = git_connection.get_repo(f"{owner}/{repo_name}")                                        # pobiera bardzo duży response z danymi o repozytorium                                   
         timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
 
         start = time.perf_counter()
-        issue = repo.get_issue(number = issue_number)
+        issue = repo.get_issue(number = issue_number)                                                 # szuka issue z repo a danym numerze, który został pobarny wcześniej               
         timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
 
-        if comment_body == "no":
-            issue.create_comment(
-                "I understand. Issue remains open. Edit, be more specific. Try to open issue one more time."
+        if comment_body == "stop":                                                                    # jeśli komentarz to stop, ustawia flagę ignorowania obsługi issue przez bota 
+            set_issue_ignored(issue_id, ignored=True)                                                 # zmienia fagę w Firestore na ignored = True co stopuje działanie bota
+            issue.create_comment(                                                                     # tworzy komentarz potwierdzający zaprzestanie śledzenia przez bota
+                "Tracking stopped. I will no longer respond to this issue.\n"
+                "Comment 'resume' to re-enable tracking."
+            )
+            log_issue_comment(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="ignored", timings=timings)    # loguje w Firestore 
+            return True
+
+        if comment_body == "resume":                                                                  # jeśli komentarz to resume, odnawia możliwość obsługi przez bota
+            set_issue_ignored(issue_id, ignored=False)                                                # zmienia flagę w Firestore na ignored = False, umożliwia działanie bota
+            issue.create_comment(                                                                     # tworzy komentarz potweirdzający, że śledzenie przez bota jest aktywne 
+                "Tracking resumed. I will respond to this issue again."
+            )
+            log_issue_comment(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="resumed", timings=timings)    # loguje w Firestore
+            return True
+
+        if comment_body == "no":                                                                      # jeśli komentarz to no, nie tworzy nowego brancha ze zmianami
+            issue.create_comment(                                                                     # tworzy komentarz 
+                "I understand. Issue remains open. Edit, be more specific."
             )
             return True
-        
+            
         start = time.perf_counter()
-        bot_comment = find_last_bot_comment(repo, issue)
+        bot_comment = find_last_bot_comment(issue)                                                    # szuka ostatniego komentarza bota z całym kontekstem problemu
         timings["get_last_bot_comment_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get last bot comment: {timings['get_last_bot_comment_ms']} seconds")
 
-        if not bot_comment:
+        if not bot_comment:                                                                           # jeśli go nie ma to wtorzy comment, że nie może znaleźć porpozycji refactoringu 
             issue.create_comment(
-                "Can't find refactoring proposition. Try to open issue one more time."
-            )
+                    "Can't find refactoring proposition. Try to open issue one more time."
+                )
             return False
 
         start = time.perf_counter()
-        code_changes = extract_code_changes(bot_comment.body)
+        code_changes = extract_code_changes(bot_comment.body)                                         # pobiera zmiany w kodzie z komentarza bota, dlatego dla isssue handlera jest specjalny prompt zwracający taki format 
         timings["extract_code_changes_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Get last bot comment: {timings['extract_code_changes_ms']} seconds")
 
-        if not code_changes:
+        if not code_changes:                                                                          # jeśli nie ma zmian to tworzy comment, że nie ma zmian - masło maślane hehe
             issue.create_comment(
                 "Proposition don't have any main code changes, whose I can apply automaticly"
             )
@@ -142,12 +194,12 @@ def handle_issue_comment(payload, git_integration, owner, repo_name):
 
         start = time.perf_counter()
         branch_name = f"fix/issue-{issue_number}"
-        success = create_branch_with_changes(repo, branch_name, code_changes, issue_number)
+        success = create_branch_with_changes(repo, branch_name, code_changes, issue_number)           # tworzy nowy branch w repo o nazwie fix/issue-numer, ze zmianami całkiem fajna sprawa nie powiem i jest to dość szybkie
         timings["create_branch_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Create new changed branch: {timings['create_branch_ms']} seconds")
 
         start = time.perf_counter()
-        if success:
+        if success:                                                                                   # jeśli branch się stworzył to dodaje komentarz z url, który pozwala na szybkie przejście do brancha, z tego jestem dumny
             repo_url = repo.html_url
             issue.create_comment(
                 f"I created new branch with proposed changes: "
@@ -160,23 +212,31 @@ def handle_issue_comment(payload, git_integration, owner, repo_name):
             )
         timings["branch_creation_response_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Branch creation response: {timings['branch_creation_response_ms']} seconds")
-        
+            
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
-        log_issue_comment(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings)
+        log_issue_comment(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings)   # logowanie do Firestore
         return success
 
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling issue comment {e}")
-        log_issue_comment(issue_id, issue_number, owner, repo_name, "error", timings, str(e))
+        log_issue_comment(issue_id, issue_number, owner, repo_name, "error", timings, str(e))   # logowanie do Firestore
         return False
 
 
+def find_last_bot_comment(issue):
+    """
+    Funkcja iterująca po komentarzach szukająca komentarzy bota. 
 
-def find_last_bot_comment(repo, issue):
-    bot_comment = None
-    for comment in issue.get_comments():
-        if comment.user.type == "Bot":
-            bot_comment = comment
-    return bot_comment
+    Parametry: 
+        issue - issue, w którym bot ma szukać swojej porzedniej odpowiedzi
+
+    Zwraca:
+        bot_comment - ostatnio napisany komentarz bota 
+    """
+    bot_comment = None                         # ostatni comment
+    for comment in issue.get_comments():       # iteruje po wszytskich komentarzach w issue
+        if comment.user.type == "Bot":         # sprawdza czy user jest typu "Bot"
+            bot_comment = comment              # jeśli jest nadpisuje starszy komentarz nowym aktualnym 
+    return bot_comment                         
