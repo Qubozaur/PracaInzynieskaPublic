@@ -107,3 +107,26 @@ def log_issue_comment(issue_id, issue_number, owner, repo_name, status, timings,
         )
     except Exception as e:
         print(f"[WARN] Firestore log failed: {e}")
+
+
+def log_raport(issue_id, issue_number, owner, repo_name, status, timings, error=None, message=None):
+    """ Logowanie do Firestore dla raportów """
+    try:
+        day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        doc = {
+            "log_id":       str(uuid.uuid4()),
+            "timestamp":    firestore.SERVER_TIMESTAMP,
+            "issue_id":     issue_id,
+            "issue_number": issue_number,
+            "owner":        owner,
+            "repo":         repo_name,
+            "status":       status,
+            "error":        error,
+            "timings_ms":   timings,
+            "message":      message,
+        }
+        (
+            db.collection("raport_logs").document(day_key).collection("events").add(doc)
+        )
+    except Exception as e:
+        print(f"[WARN] Firestore log failed: {e}")

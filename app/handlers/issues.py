@@ -1,9 +1,10 @@
 import time
 from app.AI.issue_analysis import run_issue_analysis
 from app.github_client import get_github_connection
-from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored
+from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored, log_raport
 from app.utils.code_extraction import extract_code_changes
 from app.utils.create_changed_branch import create_branch_with_changes
+from app.utils.raport_generator import generate_raport
 
 
 def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature = 0):
@@ -30,12 +31,18 @@ def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-
     
     if "issue" not in payload:                 # jeśli issue nie ma w payload, zwraca Falase i kończy działanie 
         return False
-    
-    print("======HANDLE ISSUE======")          # logowanie w Google Cloud console dla widoczności 
+
+    issue_title = payload["issue"]["title"].strip().lower()
+    issue_body = payload["issue"]["body"].strip().lower()
+    if issue_title == "raport" and issue_body == "generate":
+        return False                           # oddaj do handle_issue_raport
 
     issue_id = payload["issue"]["id"]          # pobiera id issue z payload
     issue_number = payload["issue"]["number"]  # pobiera numer issue z payload 
     problem = payload["issue"]["body"]         # pobiera dokładny komentarz z danego issue 
+    
+
+    print("======HANDLE ISSUE======")          # logowanie w Google Cloud console dla widoczności 
 
     start = time.perf_counter()                # zaczyna liczyć dla get_github_connection
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name) # zwraca git_connection, ownera i repo_name
@@ -106,8 +113,6 @@ def handle_issue_comment(payload, git_integration, owner, repo_name):
     if "issue" not in payload or "comment" not in payload:        # jeśli nie ma issue w payload albo komentarza, zwraca False i kończy działanie
         return False
 
-    print("======HANDLE ISSUE COMMENT=======")                    # logowanie w Google Cloud console 
-
     issue_data = payload["issue"]                                 # pobiera z payloada indormację o issue
     issue_number = payload["issue"]["number"]                     # pobiera z payload numer issue
     issue_id = payload["issue"]["id"]                             # analogicznie id 
@@ -116,8 +121,13 @@ def handle_issue_comment(payload, git_integration, owner, repo_name):
     issue_author = issue_data["user"]["login"]                    # pobiera autora issue 
     comment_author = comment["user"]["login"]                     # pobiera autora komentarza issue, tylko on może zakcepotwać propozycje refactoringu issue
 
+    if comment_body == "generate":                 
+        return False
+
     if comment_body not in ("yes", "no", "stop", "resume"):                 # komentarz musi przyjmować wartości yes lub no lub stop w celu zatzrymania generowania brancha. Nie jest to mądre ale później to zmienie na admina czy coś  
         return False
+
+    print("======HANDLE ISSUE COMMENT=======")                    # logowanie w Google Cloud console 
 
     if issue_author != comment_author:                            # jeśli autorem issue nie jest autor komentarza to nie możę on zaakceptować sugestii refaktoringu, zwraca False i kończy działanie 
         print(f"[INFO] Comment by {comment_author}, but issue opened by {issue_author} — skipping")
@@ -240,3 +250,60 @@ def find_last_bot_comment(issue):
         if comment.user.type == "Bot":         # sprawdza czy user jest typu "Bot"
             bot_comment = comment              # jeśli jest nadpisuje starszy komentarz nowym aktualnym 
     return bot_comment                         
+
+
+def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
+    start_function = time.perf_counter()       # zaczyna liczyć czas wykonywania się funkcji
+    timings = {}                               # słownik, który trzyma wszystkie ważne czasy wywołań 
+    if payload.get("action") != "opened":      # jeśli akcja issue jest inna niż otwarta zwraca False i kończy działanie
+        return False
+
+    if "issue" not in payload:                 # jeśli issue nie ma w payload, zwraca Falase i kończy działanie 
+        return False
+
+    print("======HANDLE RAPORT======")         # logowanie w Google Cloud console dla widoczności 
+
+    issue_id = payload["issue"]["id"]          # pobiera id issue z payload
+    issue_number = payload["issue"]["number"]  # pobiera numer issue z payload 
+
+    start = time.perf_counter()                # zaczyna liczyć dla get_github_connection
+    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name) # zwraca git_connection, ownera i repo_name
+    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)                   # zapisuje czas w timings w dalszym kodzie nie bede tego komentować 
+    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")           # logging w Google Cloud console dla widoczności 
+    if git_connection is None:
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
+        return False
+
+    try:
+        start = time.perf_counter()
+        repo = git_connection.get_repo(f"{owner}/{repo_name}")
+        timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
+
+        start = time.perf_counter()
+        issue = repo.get_issue(number=issue_number)                                             # szuka issue z repo a danym numerze, który został pobarny wcześniej 
+        timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
+
+        start = time.perf_counter()
+        raport = generate_raport()
+        timings["raport_generation_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Raport generation ms: {timings['raport_generation_ms']} seconds")
+
+        if raport:
+            start = time.perf_counter()
+            issue.create_comment(raport)                                             # bot tworzy nowy komentarz w issue
+            timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
+            print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
+
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
+
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings, message=raport) # zapis do Firestore 
+        return True
+
+    except Exception as e:                                                                      # prosty error handling
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[ERROR] Error while handling issue {e}")
+        log_raport(issue_id, issue_number, owner, repo_name, "error", timings, str(e))           # zapis do Firestore 
+        return False 
