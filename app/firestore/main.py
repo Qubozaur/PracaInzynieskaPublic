@@ -109,6 +109,57 @@ def log_issue_comment(issue_id, issue_number, owner, repo_name, status, timings,
         print(f"[WARN] Firestore log failed: {e}")
 
 
+def get_all_issues(limit: int = 100):
+    issues = []
+    from datetime import datetime, timezone
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    events = (
+        db.collection("issue_logs")
+        .document(day_key)
+        .collection("events")
+        .limit(limit)
+        .stream()
+    )
+    for event in events:
+        issues.append(event.to_dict())
+    return issues
+
+
+def get_all_pull_requests(limit: int = 100):
+    pull_requests = []
+    from datetime import datetime, timezone
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    events = (
+        db.collection("pull_request_logs")
+        .document(day_key)
+        .collection("events")
+        .limit(limit)
+        .stream()
+    )
+    for event in events:
+        pull_requests.append(event.to_dict())
+    return pull_requests
+
+
+def get_all_push(limit: int = 100):
+    push = []
+    from datetime import datetime, timezone
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    events = (
+        db.collection("push_logs")
+        .document(day_key)
+        .collection("events")
+        .limit(limit)
+        .stream()
+    )
+    for event in events:
+        push.append(event.to_dict())
+    return push
+
+
 def log_raport(issue_id, issue_number, owner, repo_name, status, timings, error=None, message=None):
     """ Logowanie do Firestore dla raportów """
     try:

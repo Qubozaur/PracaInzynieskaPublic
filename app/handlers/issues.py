@@ -1,10 +1,11 @@
 import time
+from datetime import datetime, timezone
 from app.AI.issue_analysis import run_issue_analysis
 from app.github_client import get_github_connection
 from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored, log_raport
 from app.utils.code_extraction import extract_code_changes
 from app.utils.create_changed_branch import create_branch_with_changes
-from app.utils.raport_generator import generate_raport
+from app.utils.raport_generator import generate_raport_pdf, generate_raport
 
 
 def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature = 0):
@@ -286,15 +287,45 @@ def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
 
         start = time.perf_counter()
-        raport = generate_raport()
-        timings["raport_generation_ms"] = round((time.perf_counter() - start), 2)
-        print(f"[INFO] Raport generation ms: {timings['raport_generation_ms']} seconds")
+        raport_issues, raport_pulls, raport_push = generate_raport()
 
-        if raport:
-            start = time.perf_counter()
-            issue.create_comment(raport)                                             # bot tworzy nowy komentarz w issue
-            timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
-            print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
+        start = time.perf_counter()
+        pdf_bytes = generate_raport_pdf(raport_issues, raport_pulls, raport_push)
+        timings["pdf_raport_generation_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Raport generation ms: {timings['pdf_raport_generation_ms']} seconds")
+
+        pdf_url = None
+        try:
+            releases = repo.get_releases()
+            release = releases[0]
+            date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            asset_name = f"raport_{date_str}.pdf"
+
+            for asset in release.get_assets():
+                if asset.name == asset_name:
+                    asset.delete_asset()
+
+            release.upload_asset_from_memory(
+                pdf_bytes,
+                len(pdf_bytes),
+                asset_name,
+                content_type="application/pdf",
+                label=f"Raport {date_str}"
+            )
+
+            for asset in release.get_assets():
+                if asset.name == asset_name:
+                    pdf_url = asset.browser_download_url
+                    break
+        except Exception as e:
+            print(f"[ERROR] PDF upload failed: {e}")
+
+        start = time.perf_counter()
+        if pdf_url:
+            comment_body = f"[Pobierz raport PDF]({pdf_url})"
+            issue.create_comment(comment_body)                                                        # bot tworzy nowy komentarz w issue
+        timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
 
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
