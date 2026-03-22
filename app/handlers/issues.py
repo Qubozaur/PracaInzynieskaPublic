@@ -330,7 +330,7 @@ def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings, message=raport) # zapis do Firestore 
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="succes", timings=timings) # zapis do Firestore 
         return True
 
     except Exception as e:                                                                      # prosty error handling
