@@ -11,7 +11,7 @@ from app.utils.raport_generator import generate_raport_pdf, generate_raport
 def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature = 0):
     """
     Funkcja obsługująca całą otoczkę generowania odpowiedzi.
-    Szuka issue, loguje, liczy czasy, zapisuje do Firestore, tworzy comment
+    Szuka issue, loguje, liczy czasy, zapisuje do Firestore, tworzy komentarz
 
     Parametry:
         payload - response od Github API
@@ -35,7 +35,7 @@ def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-
 
     labels = [l["name"] for l in payload["issue"].get("labels", [])]
     if "auto-generated" in labels:
-        print("[INFO] Pomijam analizę – issue automatyczne.")
+        print("[INFO] Skipping issue analysis - auto generated issue.")
         return False
 
     issue_title = payload["issue"]["title"].strip().lower()
@@ -343,6 +343,7 @@ def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
         print(f"[ERROR] Error while handling issue {e}")
         log_raport(issue_id, issue_number, owner, repo_name, "error", timings, str(e))           # zapis do Firestore 
         return False 
+
 
 def handle_issue_comment_tests(payload, git_integration, owner, repo_name):
     start_function = time.perf_counter()
