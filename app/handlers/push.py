@@ -62,6 +62,9 @@ def post_issue_comment(repo, issue_numbers, message):
 
 
 def handle_push_code_review(payload, git_integration, owner, repo_name):
+
+    print("======HANDLE PUSH CODE REVIEW======")
+
     start_function = time.perf_counter()
     timings = {}
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
