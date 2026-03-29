@@ -1,0 +1,27 @@
+generacja testów
+code review
+moduł weryfikacji wymagań projektowych
+sugerowanie refactoringu  
+generacja raportów w release 
+
+
+
+generacja testów (pomysł: komenda w issue (test, generate) robiłaby raport na temat działania bota )                   
+-- podstawa już jest szuka foldery test, test generate w issue 
+trzba dodać analizę LLM, tworzenie nowego brancha ze zmianami w testach oraz 2 rodzaje tych testów ( integracyjne, jednostkowe -> pytest )
+
+
+code review (pomysł: przy każdym pushu robiłoby nowe issue z kontekstem)                         
+-- postawa już jest po każdym pushu tworzy nowe issue testowe
+teraz trzeba dodać pobieranie kontestu z repo i analizę LLM
+ROBIONE 
+
+
+weryfikacja wymagań projektowych (pomysł:komenda w issue (verify, generate), wymagania: musiałbybyć jakiś plik w repo np README z kontekstem projektu)
+
+
+sugerowanie refactoringu (pomysł: bot wykrywa nowe issue i pobierając kontekst coś modzi)
+ZROBIONE 
+
+generacja raportów (pomysł: komenda w issue (raport, generate))
+ZROBIONE
