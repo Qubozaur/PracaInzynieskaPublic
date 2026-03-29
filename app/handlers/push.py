@@ -106,29 +106,16 @@ def handle_push_code_review(payload, git_integration, owner, repo_name):
         repo = git_connection.get_repo(f"{owner}/{repo_name}")
         timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
 
-        changed_files = {}
         all_issue_numbers = set()
 
         start = time.perf_counter()
         for commit in payload.get("commits", []):
             issue_numbers = extract_issue_numbers(commit.get("message", ""))
             all_issue_numbers.update(issue_numbers)
-            for file_path in commit.get("added", []) + commit.get("modified", []):
-                if file_path.endswith(".py") and not file_path.endswith("__init__.py"):
-                    try:
-                        content = repo.get_contents(file_path).decoded_content.decode("utf-8")
-                        changed_files[file_path] = content
-                    except:
-                        pass
-        timings["collect_files_ms"] = round((time.perf_counter() - start), 2)
-
-        if changed_files:
-            start = time.perf_counter()
-            index_repo_files(changed_files, repo_name)
-            timings["index_repo_ms"] = round((time.perf_counter() - start), 2)
+        timings["collect_issues_ms"] = round((time.perf_counter() - start), 2)
 
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
-        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=len(changed_files))
+        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=0)
 
         if all_issue_numbers:
             post_issue_comment(repo, all_issue_numbers, "Push przetworzony pomyślnie.")
