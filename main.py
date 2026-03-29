@@ -7,12 +7,10 @@ from flask import Flask, request
 from app.github_client import get_github_integration
 from app.handlers.pull_request import handle_pull_request
 from app.handlers.issues import handle_issue, handle_issue_comment, handle_issue_comment_raport, handle_issue_comment_tests
-from app.handlers.push import handle_push, handle_push_code_review
+from app.handlers.push import handle_push_sequential
 
 app = Flask(__name__)
 git_integration = get_github_integration()             # zwraca obiekt typu GithubIntegration
-
-
 ACTIVE_MODEL = "anthropic/claude-sonnet-4-6"           # domyslny model do analizy
 
 @app.route("/bot", methods=["POST"])                    # glowny endpoint webhooka GitHuba
@@ -23,8 +21,11 @@ def bot():
     repo_name = payload['repository']['name']          # nazwa repozytorium  
     
     if event_type == "push":
-        threading.Thread(target=handle_push_code_review, args=(payload, git_integration, owner, repo_name), daemon=False).start()
-        threading.Thread(target=handle_push, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        threading.Thread(
+            target=handle_push_sequential,
+            args=(payload, git_integration, owner, repo_name),
+            daemon=False
+        ).start()
 
     elif event_type == "issues":
         issue_title = payload["issue"]["title"].strip().lower()

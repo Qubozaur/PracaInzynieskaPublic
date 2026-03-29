@@ -4,6 +4,10 @@ from app.AI.pinecone_client import index_repo_files
 from app.firestore.main import log_push
 import re
 
+def handle_push_sequential(payload, git_integration, owner, repo_name):
+    handle_push_code_review(payload, git_integration, owner, repo_name)
+    handle_push(payload, git_integration, owner, repo_name)
+
 def handle_push(payload, git_integration, owner, repo_name):
     start_function = time.perf_counter()
     timings = {}
