@@ -74,7 +74,7 @@ def create_next_issue(repo, title="Automatyczne issue", body=""):
         print("[WARN] Nie udało się ustalić numeru nowego issue.")
         return None
     try:
-        new_issue = repo.create_issue(title=title, body=body)
+        new_issue = repo.create_issue(title=title, body=body, labels=["auto-generated"])
         print(f"[INFO] Utworzono issue #{new_issue.number} (oczekiwano #{next_number})")
         return new_issue
     except Exception as e:

@@ -33,6 +33,11 @@ def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-
     if "issue" not in payload:                 # jeśli issue nie ma w payload, zwraca Falase i kończy działanie 
         return False
 
+    labels = [l["name"] for l in payload["issue"].get("labels", [])]
+    if "auto-generated" in labels:
+        print("[INFO] Pomijam analizę – issue automatyczne.")
+        return False
+
     issue_title = payload["issue"]["title"].strip().lower()
     issue_body = payload["issue"]["body"].strip().lower()
     if issue_title == "raport" and issue_body == "generate":
