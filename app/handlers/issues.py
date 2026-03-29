@@ -338,3 +338,74 @@ def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
         print(f"[ERROR] Error while handling issue {e}")
         log_raport(issue_id, issue_number, owner, repo_name, "error", timings, str(e))           # zapis do Firestore 
         return False 
+
+def handle_issue_comment_tests(payload, git_integration, owner, repo_name):
+    start_function = time.perf_counter()
+    timings = {}
+
+    if payload.get("action") != "opened":
+        return False
+
+    if "issue" not in payload:
+        return False
+
+    print("======HANDLE TESTS======")
+
+    issue_id = payload["issue"]["id"]
+    issue_number = payload["issue"]["number"]
+    issue_title = payload["issue"]["title"].strip().lower()
+    issue_body = (payload["issue"].get("body") or "").strip().lower()
+
+    if issue_title != "test" or issue_body != "generate":
+        return False
+
+    start = time.perf_counter()
+    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
+    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
+    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
+
+    if git_connection is None:
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
+        return False
+
+    try:
+        start = time.perf_counter()
+        repo = git_connection.get_repo(f"{owner}/{repo_name}")
+        timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
+
+        start = time.perf_counter()
+        issue = repo.get_issue(number=issue_number)
+        timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
+
+        start = time.perf_counter()
+        has_tests = False
+        try:
+            repo.get_contents("tests")
+            has_tests = True
+        except Exception:
+            has_tests = False
+        timings["check_tests_folder_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Folder tests/ {'znaleziony' if has_tests else 'nie znaleziony'}: {timings['check_tests_folder_ms']} seconds")
+
+        start = time.perf_counter()
+        if has_tests:
+            comment_body = "Folder `tests/` found."
+        else:
+            comment_body = "Folder `tests/` not found."
+        issue.create_comment(comment_body)
+        timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
+
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
+
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="success", timings=timings)
+        return True
+
+    except Exception as e:
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[ERROR] Error while handling issue {e}")
+        log_raport(issue_id, issue_number, owner, repo_name, "error", timings, str(e))
+        return False
