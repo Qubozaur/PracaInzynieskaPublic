@@ -18,6 +18,7 @@ Based on the push event and the repository files below, create a 10 sentence cod
 3. Use a professional and respectful tone.
 4. Highlight both strengths and areas for improvement.
 5. At the end, clearly state whether the pushed code is APPROVED or NEEDS CHANGES, with a one-sentence justification.
+6. Lastly add some funny joke about computer science to make users day better.
 ## Context
 Push event: {push_context}
 Repository files: {files_text}

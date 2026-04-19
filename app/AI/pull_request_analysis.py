@@ -20,7 +20,7 @@ Based on the pull request and the repository files below, create a 10 sentence c
 3. Use a professional and respectful tone.
 4. Highlight both strengths and areas for improvement.
 5. At the end, clearly state whether the pull request is READY TO MERGE or NEEDS CHANGES, with a one-sentence justification.
-
+6. Lastly add some funny joke about computer science to make users day better.
 ## Context
 Pull request: {pull_request_context}
 Repository files: {files_text}
