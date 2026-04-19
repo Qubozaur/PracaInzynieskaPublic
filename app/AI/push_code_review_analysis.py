@@ -55,7 +55,7 @@ def fetch_push_context(payload):
     }
 
 
-def run_push_analysis(question: str, repo, payload, model_type="gpt-4o-mini", temperature=0) -> str:
+def run_push_code_review_analysis(question: str, repo, payload, model_type="gpt-4o-mini", temperature=0) -> str:
     repo_name = repo.name                                                                # nazwa repozytorium (potrzebna do wyszukiwania w indeksie wektorowym)
     files = search_relevant_files(question, repo_name)                                  # wyszukiwanie plików najbardziej powiązanych z pytaniem, wykorzystuje wyszukiwanie semantyczne (embedding + Pinecone)
     files_text = "\n\n".join(                                                           # konwersja znalezionych plików do formatu tekstowego do promptu

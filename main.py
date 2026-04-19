@@ -21,11 +21,7 @@ def bot():
     repo_name = payload['repository']['name']          # nazwa repozytorium  
     
     if event_type == "push":
-        threading.Thread(
-            target=handle_push_sequential,
-            args=(payload, git_integration, owner, repo_name),
-            daemon=False
-        ).start()
+        threading.Thread(target=handle_push_sequential, args=(payload, git_integration, owner, repo_name), daemon=False).start()
 
     elif event_type == "issues":
         issue_title = payload["issue"]["title"].strip().lower()
