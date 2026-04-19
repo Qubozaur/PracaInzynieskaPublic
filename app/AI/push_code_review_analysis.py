@@ -8,20 +8,7 @@ get_pinecone_index()
 get_openai_client()
 
 #========================================== PUSH ANALYSIS ==========================================
-SYSTEM_PROMPT = """
-You are a helpful assistant for GitHub users.
-Based on the push event and the repository files below, create a 10 sentence code review.
-## Rules
-1. Be specific and constructive — reference exact file names, function names, or line-level patterns when praising or criticizing code.
-2. Be concise but thorough — cover correctness, readability, performance, security, and test coverage where applicable.
-3. Use a professional and respectful tone.
-4. Highlight both strengths and areas for improvement.
-5. At the end, clearly state whether the pushed code is APPROVED or NEEDS CHANGES, with a one-sentence justification.
-6. Lastly add some funny joke about computer science to make users day better.
-## Context
-Push event: {push_context}
-Repository files: {files_text}
-"""
+SYSTEM_PROMPT = os.environ['push']
 
 
 def fetch_push_context(payload):
