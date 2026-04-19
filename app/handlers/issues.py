@@ -7,9 +7,10 @@ from app.utils.code_extraction import extract_code_changes
 from app.utils.create_changed_branch import create_branch_with_changes
 from app.utils.raport_generator import generate_raport_pdf, generate_raport
 from app.AI.requirements_analysis import run_requirements_analysis
+from app.AI.push_code_review_analysis import run_push_code_review_analysis
 
 
-def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature = 0):
+def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
     """
     Funkcja obsługująca całą otoczkę generowania odpowiedzi.
     Szuka issue, loguje, liczy czasy, zapisuje do Firestore, tworzy komentarz
@@ -346,7 +347,7 @@ def handle_issue_comment_raport(payload, git_integration, owner, repo_name):
         return False 
 
 
-def handle_issue_comment_tests(payload, git_integration, owner, repo_name):
+def handle_issue_comment_tests(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
     start_function = time.perf_counter()
     timings = {}
 
@@ -418,7 +419,7 @@ def handle_issue_comment_tests(payload, git_integration, owner, repo_name):
         return False
 
 
-def handle_issue_requirements(payload, git_integration, owner, repo_name):
+def handle_issue_requirements(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
     """
     Funkcja obsługująca weryfikację wymagań z README po napisaniu issue z title="requirements" i body="verify".
     Szuka README, porównuje wymagania z kodem, tworzy komentarz z wynikiem analizy.
@@ -474,13 +475,13 @@ def handle_issue_requirements(payload, git_integration, owner, repo_name):
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
  
         start = time.perf_counter()
-        analysis = run_requirements_analysis(repo)                                      # uruchamia analizę wymagań z README vs kod repozytorium
+        analysis = run_requirements_analysis(repo,model_type=model_type, tempertaure=temperature)         # uruchamia analizę wymagań z README vs kod repozytorium
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM requirements analysis: {timings['llm_analysis_ms']} seconds")
  
         if analysis:
             start = time.perf_counter()
-            issue.create_comment(analysis)                                              # bot tworzy komentarz z wynikiem weryfikacji wymagań
+            issue.create_comment(analysis)                                                                # bot tworzy komentarz z wynikiem weryfikacji wymagań
             timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
             print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
  
@@ -493,5 +494,70 @@ def handle_issue_requirements(payload, git_integration, owner, repo_name):
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling requirements: {e}")
+        log_issue(issue_id, issue_number, owner, repo_name, "error", timings, str(e))
+        return False
+
+
+def handle_issue_code_review(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
+    start_function = time.perf_counter()
+    timings = {}
+
+    if payload.get("action") != "opened":
+        return False
+
+    if "issue" not in payload:
+        return False
+
+    issue_title = payload["issue"]["title"].strip().lower()
+    issue_body = (payload["issue"].get("body") or "").strip().lower()
+
+    if issue_title != "code review" or issue_body != "generate":
+        return False
+
+    print("======HANDLE ISSUE CODE REVIEW======")
+
+    issue_id = payload["issue"]["id"]
+    issue_number = payload["issue"]["number"]
+
+    start = time.perf_counter()
+    git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
+    timings["github_connection_ms"] = round((time.perf_counter() - start), 2)
+    print(f"[INFO] Get github connection: {timings['github_connection_ms']} seconds")
+
+    if git_connection is None:
+        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="github_connection_failed")
+        return False
+
+    try:
+        start = time.perf_counter()
+        repo = git_connection.get_repo(f"{owner}/{repo_name}")
+        timings["get_repo_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
+
+        start = time.perf_counter()
+        issue = repo.get_issue(number=issue_number)
+        timings["get_issue_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
+
+        start = time.perf_counter()
+        review = run_push_code_review_analysis(question="Review the current state of the repository code.",repo=repo,payload={},model_type=model_type,temperature=temperature)
+        timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] LLM code review analysis: {timings['llm_analysis_ms']} seconds")
+
+        if review:
+            start = time.perf_counter()
+            issue.create_comment(review)
+            timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
+            print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
+
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
+
+        log_issue(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="success", timings=timings, message=review)
+        return True
+
+    except Exception as e:
+        timings["total_ms"] = round((time.perf_counter() - start_function), 2)
+        print(f"[ERROR] Error while handling issue code review: {e}")
         log_issue(issue_id, issue_number, owner, repo_name, "error", timings, str(e))
         return False

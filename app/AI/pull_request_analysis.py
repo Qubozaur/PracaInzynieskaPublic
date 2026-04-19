@@ -58,7 +58,7 @@ def run_pull_request_analysis(question: str, repo, pull_request, model_type = "g
     pull_request_context = fetch_pull_request_context(pull_request)                     # pobranie kontekstu 
 
     system_prompt = SYSTEM_PROMPT.format(                                               # budowa promptu systemowego dla modelu
-        pull_request_context=pull_request_context,                                                    # SYSTEM_PROMPT to template zawierający placeholdery:
+        pull_request_context=pull_request_context,                                      # SYSTEM_PROMPT to template zawierający placeholdery:
         files_text=files_text,                                                          # {issue_context} oraz {files_text}
     )   
     response = requests.post(                                                           # wysłanie zapytania do API OpenRouter (pośrednik dla modeli LLM)
@@ -72,7 +72,7 @@ def run_pull_request_analysis(question: str, repo, pull_request, model_type = "g
                 {"role": "user", "content": question}                                  # zapytanie użytkownika 
             ]
         },
-        timeout=60
+        timeout=300
     )
     response.raise_for_status()                                                         # jeśli API zwróci błąd HTTP to wyrzuci wyjątejk
     response_json = response.json()                                                     # parsowanie odpowiedzi JSON

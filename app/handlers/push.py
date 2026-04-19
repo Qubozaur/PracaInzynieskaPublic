@@ -4,8 +4,8 @@ from app.AI.pinecone_client import index_repo_files
 from app.firestore.main import log_push
 from app.AI.push_code_review_analysis import run_push_code_review_analysis
 
-def handle_push_sequential(payload, git_integration, owner, repo_name):
-    handle_push_code_review(git_integration, owner, repo_name, payload)
+def handle_push_sequential(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
+    handle_push_code_review(git_integration, owner, repo_name, payload, model_type,temperature)
     handle_push(payload, git_integration, owner, repo_name)
 
 
@@ -75,7 +75,7 @@ def create_issue(repo, title="Automatic issue", body=""):
         return None
 
 
-def handle_push_code_review(git_integration, owner, repo_name, payload):
+def handle_push_code_review(git_integration, owner, repo_name, payload, model_type="gpt-4o-mini", temperature=0):
     """
     Funkcja obsługująca automatyczny code review podczas każdorazowego uaktualnienia repozytorium
     Loguje, liczy czasy, zapisuje do Firestore, tworzy komentarz
@@ -110,7 +110,7 @@ def handle_push_code_review(git_integration, owner, repo_name, payload):
         print(f"[INFO] Get repo: {timings['get_repo_ms']} seconds")
 
         start = time.perf_counter()
-        review = run_push_code_review_analysis(question="Review the latest push changes.",repo=repo, payload=payload)
+        review = run_push_code_review_analysis(question="Review the latest push changes.",repo=repo, payload=payload, model_type=model_type, temperature=temperature)
         create_issue(repo, title=f"Code review: push na {payload.get('ref', '').replace('refs/heads/', '')}", body=review)        # tworzy nowy komentarz 
         timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")

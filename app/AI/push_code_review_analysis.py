@@ -8,7 +8,6 @@ get_pinecone_index()
 get_openai_client()
 
 #========================================== PUSH ANALYSIS ==========================================
-
 SYSTEM_PROMPT = """
 You are a helpful assistant for GitHub users.
 Based on the push event and the repository files below, create a 10 sentence code review.
@@ -37,6 +36,15 @@ def fetch_push_context(payload):
             commits_count, author, branch, changed_files, commit_messages
         }
     """
+    if not payload:
+        return {
+            "commits_count": 0,
+            "author": "manual trigger via issue",
+            "branch": "unknown",
+            "changed_files": [],
+            "commit_messages": [],
+        }
+        
     commits = payload.get("commits", [])
 
     changed_files = []
@@ -57,7 +65,7 @@ def fetch_push_context(payload):
 
 
 def run_push_code_review_analysis(question: str, repo, payload, model_type="gpt-4o-mini", temperature=0) -> str:
-    repo_name = repo.name                                                                # nazwa repozytorium (potrzebna do wyszukiwania w indeksie wektorowym)
+    repo_name = repo.name                                                               # nazwa repozytorium (potrzebna do wyszukiwania w indeksie wektorowym)
     files = search_relevant_files(question, repo_name)                                  # wyszukiwanie plików najbardziej powiązanych z pytaniem, wykorzystuje wyszukiwanie semantyczne (embedding + Pinecone)
     files_text = "\n\n".join(                                                           # konwersja znalezionych plików do formatu tekstowego do promptu
         [f"### {path}\n```python\n{content}\n```" for path, content in files.items()]
@@ -78,7 +86,7 @@ def run_push_code_review_analysis(question: str, repo, payload, model_type="gpt-
                 {"role": "user", "content": question}                                  # zapytanie użytkownika
             ]
         },
-        timeout=60
+        timeout=300
     )
     response.raise_for_status()                                                         # jeśli API zwróci błąd HTTP to wyrzuci wyjątek
     response_json = response.json()                                                     # parsowanie odpowiedzi JSON

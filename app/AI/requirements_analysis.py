@@ -8,7 +8,6 @@ get_pinecone_index()
 get_openai_client()
  
 #========================================== REQUIREMENTS ANALYSIS ==========================================
- 
 SYSTEM_PROMPT = """
 You are a helpful assistant for GitHub users.
 Based on the README requirements and the repository files below, verify whether the current code meets the described requirements.
@@ -18,6 +17,7 @@ Based on the README requirements and the repository files below, verify whether 
 3. If a requirement is NOT MET or PARTIALLY MET, briefly describe what is missing or incorrect.
 4. At the end, write a short summary (max 3 sentences) with an overall assessment.
 5. Use a professional and constructive tone throughout.
+6. Lastly add some funny joke about computer science to make users day better.
 ## Context
 README content: {readme_content}
 Repository files: {files_text}
@@ -73,7 +73,7 @@ def run_requirements_analysis(repo, model_type="gpt-4o-mini", temperature=0) -> 
                 {"role": "user", "content": "Verify whether the current code meets the requirements described in the README."}
             ]
         },
-        timeout=60
+        timeout=300
     )
     response.raise_for_status()                                                         # jeśli API zwróci błąd HTTP to wyrzuci wyjątek
     response_json = response.json()                                                     # parsowanie odpowiedzi JSON

@@ -14,11 +14,11 @@ trzba dodać analizę LLM, tworzenie nowego brancha ze zmianami w testach oraz 2
 code review (pomysł: przy każdym pushu robiłoby nowe issue z kontekstem)                         
 -- postawa już jest po każdym pushu tworzy nowe issue testowe
 teraz trzeba dodać pobieranie kontestu z repo i analizę LLM
-ROBIONE 
+ZROBIONE 
 
 
 weryfikacja wymagań projektowych (pomysł:komenda w issue (verify, generate), wymagania: musiałbybyć jakiś plik w repo np README z kontekstem projektu)
-
+ZROBIONE
 
 sugerowanie refactoringu (pomysł: bot wykrywa nowe issue i pobierając kontekst coś modzi)
 ZROBIONE 

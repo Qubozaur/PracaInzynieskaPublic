@@ -6,6 +6,7 @@ from app.AI.pinecone_client import search_relevant_files, get_pinecone_index, ge
 get_pinecone_index()
 get_openai_client()
 
+#========================================== ISSUE ANALYSIS ==========================================
 SYSTEM_PROMPT = """
 You are a helpful assistant for GitHub users.
 Based on the issue and the repository files below, suggest a solution.
