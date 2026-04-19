@@ -77,7 +77,7 @@ def run_push_code_review_analysis(question: str, repo, payload, model_type="gpt-
     )
     response = requests.post(                                                           # wysłanie zapytania do API OpenRouter (pośrednik dla modeli LLM)
         "https://openrouter.ai/api/v1/chat/completions",
-        headers={"Authorization": f"Bearer {os.environ.get('OPENROUTER_API_KEY')}"},   # autoryzacja API
+        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},   # autoryzacja API
         json={                                                                          # dane zapytania
             "model": model_type,
             "temperature": temperature,

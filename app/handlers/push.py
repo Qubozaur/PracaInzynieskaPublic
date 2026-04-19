@@ -5,8 +5,8 @@ from app.firestore.main import log_push
 from app.AI.push_code_review_analysis import run_push_code_review_analysis
 
 def handle_push_sequential(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
-    handle_push_code_review(git_integration, owner, repo_name, payload, model_type,temperature)
     handle_push(payload, git_integration, owner, repo_name)
+    handle_push_code_review(git_integration, owner, repo_name, payload, model_type,temperature)
 
 
 def handle_push(payload, git_integration, owner, repo_name):
@@ -32,14 +32,14 @@ def handle_push(payload, git_integration, owner, repo_name):
                     try:
                         content = repo.get_contents(file_path).decoded_content.decode("utf-8")
                         changed_files[file_path] = content
-                    except:
+                    except Exception as e:
                         pass
         timings["collect_files_ms"] = round((time.perf_counter() - start), 2)
 
         if changed_files:
             start = time.perf_counter()
             index_repo_files(changed_files, repo_name)
-            timings["index_repo_ms"]= round((time.perf_counter() - start), 2)
+            timings["index_repo_ms"] = round((time.perf_counter() - start), 2)
         
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
 
@@ -49,7 +49,7 @@ def handle_push(payload, git_integration, owner, repo_name):
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling push: {e}")
-        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, error=str(e), changed_files_count=0)
+        log_push(owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e), changed_files_count=0)
         return False
 
 
