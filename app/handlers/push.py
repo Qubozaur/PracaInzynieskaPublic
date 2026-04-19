@@ -5,7 +5,7 @@ from app.firestore.main import log_push
 from app.AI.push_code_review_analysis import run_push_code_review_analysis
 
 def handle_push_sequential(payload, git_integration, owner, repo_name):
-    handle_push_code_review(payload, git_integration, owner, repo_name)
+    handle_push_code_review(git_integration, owner, repo_name, payload)
     handle_push(payload, git_integration, owner, repo_name)
 
 
