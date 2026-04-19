@@ -27,6 +27,8 @@ def handle_pull_request(payload, git_integration, owner, repo_name, model_type="
     if payload.get("action") != "opened":                   # jeśli akcja issue jest inna niż otwarta zwraca False i kończy działanie
         return False
 
+
+
     print("======HANDLE PULL REQUEST======")                # logowanie w Google Cloud console dla widoczności 
 
     pull_request_data = payload.get("pull_request")         # pobiera dane pull requesta z payloada
