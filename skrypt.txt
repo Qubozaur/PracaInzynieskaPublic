@@ -23,5 +23,6 @@ weryfikacja wymagań projektowych (pomysł:komenda w issue (verify, generate), w
 sugerowanie refactoringu (pomysł: bot wykrywa nowe issue i pobierając kontekst coś modzi)
 ZROBIONE 
 
+
 generacja raportów (pomysł: komenda w issue (raport, generate))
 ZROBIONE
