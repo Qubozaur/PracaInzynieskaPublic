@@ -6,7 +6,7 @@ import threading
 from flask import Flask, request
 from app.github_client import get_github_integration
 from app.handlers.pull_request import handle_pull_request
-from app.handlers.issues import handle_issue, handle_issue_comment, handle_issue_comment_raport, handle_issue_comment_tests
+from app.handlers.issues import handle_issue, handle_issue_comment, handle_issue_comment_raport, handle_issue_comment_tests, handle_issue_requirements
 from app.handlers.push import handle_push_sequential
 
 app = Flask(__name__)
@@ -22,28 +22,25 @@ def bot():
     
     if event_type == "push":
         threading.Thread(target=handle_push_sequential, args=(payload, git_integration, owner, repo_name), daemon=False).start()
-
     elif event_type == "issues":
         issue_title = payload["issue"]["title"].strip().lower()
         issue_body = (payload["issue"].get("body") or "").strip().lower()
-
         if issue_title == "test" and issue_body == "generate":
             threading.Thread(target=handle_issue_comment_tests, args=(payload, git_integration, owner, repo_name), daemon=False).start()
         elif issue_title == "raport" and issue_body == "generate":
             threading.Thread(target=handle_issue_comment_raport, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+        elif issue_title == "requirements" and issue_body == "verify":
+            threading.Thread(target=handle_issue_requirements, args=(payload, git_integration, owner, repo_name), daemon=False).start()
         else:
             threading.Thread(target=handle_issue, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL, 0), daemon=False).start()
-
     elif event_type == "pull_request":
         threading.Thread(target=handle_pull_request, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL, 0), daemon=False).start()
-
     elif event_type == "issue_comment":
         comment_body = payload.get("comment", {}).get("body", "").strip().lower()
         if comment_body == "generate":
             threading.Thread(target=handle_issue_comment_raport, args=(payload, git_integration, owner, repo_name), daemon=False).start()
         else:
             threading.Thread(target=handle_issue_comment, args=(payload, git_integration, owner, repo_name), daemon=False).start()
-
     return "ok", 200
 
      
