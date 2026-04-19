@@ -101,7 +101,7 @@ def handle_push_code_review(repo, owner, repo_name, payload, model_type="gpt-4o-
             model_type=model_type,
             temperature=temperature
         )
-        create_issue(repo, title=f"Code review: push na {payload.get('ref', '').replace('refs/heads/', '')}", body=review)        # tworzy nowy komentarz 
+        create_issue(repo, title=f"Code review: push on {payload.get('ref', '').replace('refs/heads/', '')} branch", body=review)        # tworzy nowy komentarz 
         timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
 
