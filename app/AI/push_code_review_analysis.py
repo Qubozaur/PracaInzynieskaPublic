@@ -8,7 +8,30 @@ get_pinecone_index()
 get_openai_client()
 
 #========================================== PUSH ANALYSIS ==========================================
-SYSTEM_PROMPT = os.environ['push']
+SYSTEM_PROMPT =  """
+You are a helpful assistant for GitHub users.
+Based on the issue and the repository files below, suggest a solution.
+
+## Rules
+1. Write a short explanation (max 5 sentences) describing what the problem is and how you plan to fix it.
+2. If the fix requires code changes, output EACH changed file using EXACTLY this format:
+
+`path/to/file.py`
+```python
+# full corrected file content here
+```
+
+- The path must match the original file path from the repository.
+- Always output the FULL file content, not just the changed lines.
+- If multiple files need changes, repeat the block for each file.
+- If no code change is needed, skip the code blocks entirely.
+
+At the and ask a question if user want to implement that changes yes/no response
+Say that user can stop or resume bot using stop/resume response
+## Context
+Issue: {issue_context}
+Repository files: {files_text}
+"""
 
 
 def fetch_push_context(payload):
