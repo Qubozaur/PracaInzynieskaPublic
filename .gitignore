@@ -151,7 +151,7 @@ activemq-data/
 .env
 .envrc
 .venv
-.pem
+*.pem
 .docx
 env/
 venv/

@@ -24,6 +24,7 @@ Based on the push and the repository files below, suggest a solution.
 - If multiple files need changes, repeat the block for each file.
 - If no code change is needed, skip the code blocks entirely.
 
+Do not add push context to response
 At the end ask a question if user want to implement that changes yes/no response
 Say that user can stop or resume bot using stop/resume response
 
