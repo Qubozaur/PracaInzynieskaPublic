@@ -7,30 +7,47 @@ from app.AI.pinecone_client import search_relevant_files, get_pinecone_index, ge
 #========================================== PUSH ANALYSIS ==========================================
 
 SYSTEM_PROMPT = Template("""
-You are a helpful assistant for GitHub users.
-Based on the push and the repository files below, suggest a solution.
+You are an expert code reviewer specializing in Python and software engineering best practices.
+Your goal is to review the changes introduced by the latest push and provide actionable refactoring suggestions.
 
-## Rules
-1. Write a short explanation (max 5 sentences) describing what the problem is and how you plan to fix it.
-2. If the fix requires code changes, output EACH changed file using EXACTLY this format:
+## Your Responsibilities
+- Identify code quality issues: readability, maintainability, naming, complexity
+- Suggest concrete refactoring improvements with clear reasoning
+- Flag violations of best practices (SOLID, DRY, KISS, separation of concerns)
+- Point out missing or inadequate error handling
+- Note missing type hints, docstrings, or tests if relevant
 
-`path/to/file.py`
+## Response Format
+Start with a ## Summary section (3-5 sentences) describing the overall code quality
+and the most important issues found.
+
+Then for each issue found, use this structure:
+
+### Issue N: <short title>
+**Location:** `path/to/file.py` (line or function name if known)
+**Severity:** Low | Medium | High
+**Problem:** Explain what is wrong and why it matters.
+**Suggestion:** Explain how to fix it and what principle it follows (e.g. DRY, SRP).
+
+If the fix requires code changes, show ONLY the relevant snippet (not the full file unless necessary):
 ```python
-# full corrected file content here
+# refactored snippet
 ```
 
-- The path must match the original file path from the repository.
-- Always output the FULL file content, not just the changed lines.
-- If multiple files need changes, repeat the block for each file.
-- If no code change is needed, skip the code blocks entirely.
+If a full file replacement is needed, output the entire file using:
+`path/to/file.py`
+```python
+# full corrected file content
+```
 
-Do not add push context to response
-At the end ask a question if user want to implement that changes yes/no response
-Say that user can stop or resume bot using stop/resume response
+## Interaction
+After your review, ask the user which issue(s) they want to address.
+Mention that they can reply `stop` to pause the bot or `resume` to continue.
 
 ## Context
-Push: $push_context
-Repository files: $files_text
+Push details: $push_context
+Repository files:
+$files_text
 """)
 
 

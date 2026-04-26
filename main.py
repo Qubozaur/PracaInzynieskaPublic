@@ -8,8 +8,10 @@ from app.github_client import get_github_integration
 from app.handlers.pull_request import handle_pull_request
 from app.handlers.issues import handle_issue, handle_issue_comment, handle_issue_comment_raport, handle_issue_comment_tests, handle_issue_requirements, handle_issue_code_review
 from app.handlers.push import handle_push_sequential
+from app.handlers.dashboard import dashboard_bp
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="static", static_url_path="/static")
+app.register_blueprint(dashboard_bp)
 git_integration = get_github_integration()             # zwraca obiekt typu GithubIntegration
 ACTIVE_MODEL = "anthropic/claude-sonnet-4-6"           # domyslny model do analizy
 
@@ -44,6 +46,11 @@ def bot():
         else:
             threading.Thread(target=handle_issue_comment, args=(payload, git_integration, owner, repo_name), daemon=False).start()
     return "ok", 200
+
+@app.route("/")
+@app.route("/dashboard")
+def serve_dashboard():
+    return app.send_static_file("index.html")
 
 if __name__ == "__main__":
     app.run(debug=True, port=int(os.environ.get('PORT', 5000)))

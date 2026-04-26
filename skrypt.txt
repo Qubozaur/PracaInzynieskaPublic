@@ -6,7 +6,7 @@ generacja raportów w release
 
 
 
-generacja testów (pomysł: komenda w issue (test, generate) robiłaby raport na temat działania bota )                   
+generacja testów (pomysł: komenda w issue (test, generate) )                   
 -- podstawa już jest szuka foldery test, test generate w issue 
 trzba dodać analizę LLM, tworzenie nowego brancha ze zmianami w testach oraz 2 rodzaje tych testów ( integracyjne, jednostkowe -> pytest )
 

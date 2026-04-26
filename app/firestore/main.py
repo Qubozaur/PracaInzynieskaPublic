@@ -45,7 +45,7 @@ def log_issue(issue_id, issue_number, owner, repo_name, status, timings, error=N
         print(f"[WARN] Firestore log failed: {e}")
 
 
-def log_push(owner, repo_name, status, timings, error=None, changed_files_count=0):
+def log_push(owner, repo_name, status, timings, error=None, changed_files_count=0, author=None):
     """ Logowanie do Firestore dla pusha """
     try:
         day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -53,6 +53,7 @@ def log_push(owner, repo_name, status, timings, error=None, changed_files_count=
             "log_id":              str(uuid.uuid4()),
             "timestamp":           firestore.SERVER_TIMESTAMP,
             "owner":               owner,
+            "author":              author,
             "repo":                repo_name,
             "status":              status,
             "error":               error,

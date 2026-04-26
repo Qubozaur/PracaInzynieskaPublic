@@ -1,4 +1,6 @@
 import time
+
+from requests import auth
 from app.github_client import get_github_connection
 from app.AI.pinecone_client import index_repo_files
 from app.firestore.main import log_push
@@ -6,9 +8,10 @@ from app.AI.push_code_review_analysis import run_push_code_review_analysis
 
 def handle_push_sequential(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
+    author = payload.get("pusher", {}).get("name", "unknown") if payload else "unknown"
     
     if git_connection is None:
-        log_push(owner=owner, repo_name=repo_name, status="error", timings={}, error="github_connection_failed", changed_files_count=0)
+        log_push(owner=owner, repo_name=repo_name, status="error", timings={}, error="github_connection_failed", changed_files_count=0, author=author)
         return False
 
     repo = git_connection.get_repo(f"{owner}/{repo_name}")
@@ -20,6 +23,7 @@ def handle_push_sequential(payload, git_integration, owner, repo_name, model_typ
 def handle_push(repo, payload, owner, repo_name):
     start_function = time.perf_counter()
     timings = {}
+    author = payload.get("pusher", {}).get("name", "unknown")
 
     try:
         changed_files = {}
@@ -40,13 +44,13 @@ def handle_push(repo, payload, owner, repo_name):
             timings["index_repo_ms"] = round((time.perf_counter() - start), 2)
 
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
-        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=len(changed_files))
+        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=len(changed_files), author=author)
         return True
 
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling push: {e}")
-        log_push(owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e), changed_files_count=0)
+        log_push(owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e), changed_files_count=0, author=author)
         return False
 
 
@@ -89,6 +93,7 @@ def handle_push_code_review(repo, owner, repo_name, payload, model_type="gpt-4o-
 
     start_function = time.perf_counter()         # zaczyna liczyć czas wykonywania się funkcji
     timings = {}                                 # słownik, który trzyma wszystkie ważne czasy wywołań 
+    author = payload.get("pusher", {}).get("name", "unknown")
 
     print("======HANDLE PUSH CODE REVIEW======") # logowanie w Google Cloud console dla widoczności 
 
@@ -108,11 +113,11 @@ def handle_push_code_review(repo, owner, repo_name, payload, model_type="gpt-4o-
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=0) # zapis do Firestore 
+        log_push(owner=owner, repo_name=repo_name, status="success", timings=timings, changed_files_count=0, author=author) # zapis do Firestore 
         return True
 
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[ERROR] Error while handling push: {e}")
-        log_push(owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e), changed_files_count=0) # zapis do Firestore 
+        log_push(owner=owner, repo_name=repo_name, status="error", timings=timings, error=str(e), changed_files_count=0, author=author) # zapis do Firestore 
         return False
