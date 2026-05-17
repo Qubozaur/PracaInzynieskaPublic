@@ -161,6 +161,42 @@ def get_all_push(limit: int = 100):
     return push
 
 
+def log_quality_evaluation(issue_id, issue_number, owner, repo_name, model_type, evaluation):
+    """ Logowanie do Firestore ewaluacji jakości wygenerowanego przez LLM kodu (Moduł oceny jakości) """
+    try:
+        day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        doc = {
+            "log_id":             str(uuid.uuid4()),
+            "timestamp":          firestore.SERVER_TIMESTAMP,
+            "issue_id":           issue_id,
+            "issue_number":       issue_number,
+            "owner":              owner,
+            "repo":               repo_name,
+            "model_type":         model_type,
+            "files":              evaluation.get("files", []),
+            "aggregate":          evaluation.get("aggregate", {}),
+        }
+        db.collection("quality_logs").document(day_key).collection("events").add(doc)
+    except Exception as e:
+        print(f"[WARN] Firestore log_quality_evaluation failed: {e}")
+
+
+def get_all_quality_evaluations(limit: int = 100):
+    """ Pobiera wszystkie ewaluacje jakości z dzisiejszego dnia (do dashboardu/raportów) """
+    evaluations = []
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    events = (
+        db.collection("quality_logs")
+        .document(day_key)
+        .collection("events")
+        .limit(limit)
+        .stream()
+    )
+    for event in events:
+        evaluations.append(event.to_dict())
+    return evaluations
+
+
 def log_raport(issue_id, issue_number, owner, repo_name, status, timings, error=None, message=None):
     """ Logowanie do Firestore dla raportów """
     try:

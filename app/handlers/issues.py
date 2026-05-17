@@ -2,12 +2,13 @@ import time
 from datetime import datetime, timezone
 from app.AI.issue_analysis import run_issue_analysis
 from app.github_client import get_github_connection
-from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored, log_raport
+from app.firestore.main import log_issue, log_issue_comment, set_issue_ignored, is_issue_ignored, log_raport, log_quality_evaluation
 from app.utils.code_extraction import extract_code_changes
 from app.utils.create_changed_branch import create_branch_with_changes
 from app.utils.raport_generator import generate_raport_pdf, generate_raport
 from app.AI.requirements_analysis import run_requirements_analysis
 from app.AI.push_code_review_analysis import run_push_code_review_analysis
+from app.evaluation.code_quality import evaluate_code_changes, format_quality_summary
 
 
 def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
@@ -76,9 +77,20 @@ def handle_issue(payload, git_integration, owner, repo_name, model_type="gpt-4o-
         possible_solution = run_issue_analysis(problem, repo, issue, model_type, temperature)                # zwraca analizę problemu wygenerowaną przez LLM
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM issue analysis: {timings['llm_analysis_ms']} seconds")
+
+        quality_summary = ""                                                                    # markdown summary dopinany pod komentarz bota (pusty jeśli brak plików)
+        if possible_solution:
+            start = time.perf_counter()
+            code_changes = extract_code_changes(possible_solution)                              # wyciąga pliki z propozycji LLM (regex)
+            evaluation = evaluate_code_changes(code_changes)                                    # AST + pylint dla każdego pliku
+            timings["quality_evaluation_ms"] = round((time.perf_counter() - start), 2)
+            print(f"[INFO] Quality evaluation: {timings['quality_evaluation_ms']} seconds (avg score {evaluation['aggregate']['average_score']}/10)")
+            quality_summary = format_quality_summary(evaluation)                                # markdown do dopięcia pod komentarz
+            log_quality_evaluation(issue_id, issue_number, owner, repo_name, model_type, evaluation) # zapis do Firestore (kolekcja quality_logs)
+
         if possible_solution:                                                                   # jeśli taka analiza została wykonana poprawnie
             start = time.perf_counter()
-            issue.create_comment(possible_solution)                                             # bot tworzy nowy komentarz w issue
+            issue.create_comment(possible_solution + quality_summary)                           # bot tworzy nowy komentarz w issue (LLM + sekcja Ocena jakości)
             timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
             print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
         
@@ -475,7 +487,7 @@ def handle_issue_requirements(payload, git_integration, owner, repo_name, model_
         print(f"[INFO] Get issue number: {timings['get_issue_ms']} seconds")
  
         start = time.perf_counter()
-        analysis = run_requirements_analysis(repo,model_type=model_type, tempertaure=temperature)         # uruchamia analizę wymagań z README vs kod repozytorium
+        analysis = run_requirements_analysis(repo, model_type=model_type, temperature=temperature)        # uruchamia analizę wymagań z README vs kod repozytorium
         timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] LLM requirements analysis: {timings['llm_analysis_ms']} seconds")
  

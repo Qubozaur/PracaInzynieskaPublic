@@ -17,7 +17,7 @@ teraz trzeba dodać pobieranie kontestu z repo i analizę LLM
 ZROBIONE 
 
 
-weryfikacja wymagań projektowych (pomysł:komenda w issue (verify, generate), wymagania: musiałbybyć jakiś plik w repo np README z kontekstem projektu)
+weryfikacja wymagań projektowych (komenda w issue: title=requirements, body=verify; wymagania: musi być jakiś plik w repo np README z kontekstem projektu)
 ZROBIONE
 
 sugerowanie refactoringu (pomysł: bot wykrywa nowe issue i pobierając kontekst coś modzi)

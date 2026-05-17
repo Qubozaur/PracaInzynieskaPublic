@@ -1,6 +1,4 @@
 import time
-
-from requests import auth
 from app.github_client import get_github_connection
 from app.AI.pinecone_client import index_repo_files
 from app.firestore.main import log_push
@@ -9,15 +7,16 @@ from app.AI.push_code_review_analysis import run_push_code_review_analysis
 def handle_push_sequential(payload, git_integration, owner, repo_name, model_type="gpt-4o-mini", temperature=0):
     git_connection, owner, repo_name = get_github_connection(git_integration, owner, repo_name)
     author = payload.get("pusher", {}).get("name", "unknown") if payload else "unknown"
-    
+
     if git_connection is None:
         log_push(owner=owner, repo_name=repo_name, status="error", timings={}, error="github_connection_failed", changed_files_count=0, author=author)
         return False
 
     repo = git_connection.get_repo(f"{owner}/{repo_name}")
-    
-    handle_push(repo, payload, owner, repo_name)
-    handle_push_code_review(repo, owner, repo_name, payload, model_type, temperature)
+
+    index_ok = handle_push(repo, payload, owner, repo_name)
+    review_ok = handle_push_code_review(repo, owner, repo_name, payload, model_type, temperature)
+    return index_ok and review_ok
 
 
 def handle_push(repo, payload, owner, repo_name):

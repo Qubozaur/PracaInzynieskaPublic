@@ -22,6 +22,7 @@ dependencies = [
     "openrouter>=0.7.11",
     "pinecone>=8.1.0",
     "pygithub>=2.8.1",
+    "pylint>=3.0.0",
     "reportlab>=4.4.10",
     "requests>=2.32.5",
 ]
