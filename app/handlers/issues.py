@@ -8,6 +8,7 @@ from app.utils.create_changed_branch import create_branch_with_changes
 from app.utils.raport_generator import generate_raport_pdf, generate_raport
 from app.AI.requirements_analysis import run_requirements_analysis
 from app.AI.push_code_review_analysis import run_push_code_review_analysis
+from app.AI.test_analysis import run_test_generation_analysis
 from app.evaluation.code_quality import evaluate_code_changes, format_quality_summary
 
 
@@ -223,8 +224,12 @@ def handle_issue_comment(payload, git_integration, owner, repo_name):
             return False
 
         start = time.perf_counter()
-        branch_name = f"fix/issue-{issue_number}"
-        success = create_branch_with_changes(repo, branch_name, code_changes, issue_number)           # tworzy nowy branch w repo o nazwie fix/issue-numer, ze zmianami całkiem fajna sprawa nie powiem i jest to dość szybkie
+        issue_title = issue_data["title"].strip().lower()                                             # tytuł issue decyduje o typie brancha (testy vs refaktoring)
+        if issue_title == "test":
+            branch_name = f"tests/issue-{issue_number}"                                                # propozycja testów -> branch tests/issue-N
+        else:
+            branch_name = f"fix/issue-{issue_number}"                                                  # propozycja refaktoringu -> branch fix/issue-N
+        success = create_branch_with_changes(repo, branch_name, code_changes, issue_number)           # tworzy nowy branch w repo ze zmianami, całkiem fajna sprawa nie powiem i jest to dość szybkie
         timings["create_branch_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Create new changed branch: {timings['create_branch_ms']} seconds")
 
@@ -402,7 +407,7 @@ def handle_issue_comment_tests(payload, git_integration, owner, repo_name, model
         start = time.perf_counter()
         has_tests = False
         try:
-            repo.get_contents("tests")
+            repo.get_contents("tests")                                                  # sprawdza czy folder tests/ już istnieje (informacja dla promptu LLM)
             has_tests = True
         except Exception:
             has_tests = False
@@ -410,19 +415,56 @@ def handle_issue_comment_tests(payload, git_integration, owner, repo_name, model
         print(f"[INFO] Folder tests/ {'znaleziony' if has_tests else 'nie znaleziony'}: {timings['check_tests_folder_ms']} seconds")
 
         start = time.perf_counter()
-        if has_tests:
-            comment_body = "Folder `tests/` found."
-        else:
-            comment_body = "Folder `tests/` not found."
-        issue.create_comment(comment_body)
+        generated_tests = run_test_generation_analysis(repo, has_tests, model_type, temperature)   # LLM generuje testy jednostkowe + integracyjne (pytest)
+        timings["llm_analysis_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] LLM test generation: {timings['llm_analysis_ms']} seconds")
+
+        if not generated_tests:                                                         # jeśli model nic nie zwrócił to kończy działanie z komentarzem
+            issue.create_comment("Could not generate tests. Try to open the issue again.")
+            log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="error", timings=timings, error="empty_llm_response")
+            return False
+
+        start = time.perf_counter()
+        test_changes = extract_code_changes(generated_tests)                            # wyciąga pliki testowe z odpowiedzi LLM (ten sam regex co dla refaktoringu)
+        evaluation = evaluate_code_changes(test_changes)                               # ocena jakości wygenerowanych testów (AST + pylint)
+        timings["quality_evaluation_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Quality evaluation: {timings['quality_evaluation_ms']} seconds (avg score {evaluation['aggregate']['average_score']}/10)")
+        quality_summary = format_quality_summary(evaluation)                            # markdown z oceną do dopięcia pod komentarz
+        log_quality_evaluation(issue_id, issue_number, owner, repo_name, model_type, evaluation)   # zapis do Firestore z model_type (porównanie modeli LLM)
+
+        if not test_changes:                                                            # jeśli odpowiedź nie zawiera parsowalnych plików testowych — tylko komentarz, bez brancha
+            issue.create_comment(generated_tests + quality_summary)
+            log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="success", timings=timings, message=generated_tests)
+            return True
+
+        start = time.perf_counter()
+        branch_name = f"tests/issue-{issue_number}"                                     # branch z propozycją testów (analogicznie do fix/issue-N w refaktoringu)
+        success = create_branch_with_changes(repo, branch_name, test_changes, issue_number)   # zakłada branch i commituje pliki testowe
+        timings["create_branch_ms"] = round((time.perf_counter() - start), 2)
+        print(f"[INFO] Create tests branch: {timings['create_branch_ms']} seconds")
+
+        start = time.perf_counter()
+        if success:                                                                     # po założeniu brancha publikuje propozycję testów + link do brancha + ocenę jakości
+            repo_url = repo.html_url
+            branch_info = (
+                f"\n\n---\nI created a branch with the proposed tests: "
+                f"[{branch_name}]({repo_url}/tree/{branch_name})\n\n"
+                f"Review the tests and open a Pull Request when you're ready."
+            )
+            issue.create_comment(generated_tests + quality_summary + branch_info)
+        else:                                                                           # jeśli branch się nie utworzył, publikuje same testy z ostrzeżeniem
+            issue.create_comment(
+                generated_tests + quality_summary +
+                "\n\n---\nProblem while creating the tests branch. Check logs."
+            )
         timings["create_comment_ms"] = round((time.perf_counter() - start), 2)
         print(f"[INFO] Issue create comment: {timings['create_comment_ms']} seconds")
 
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)
         print(f"[INFO] Function runtime: {timings['total_ms']} seconds")
 
-        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="success", timings=timings)
-        return True
+        log_raport(issue_id=issue_id, issue_number=issue_number, owner=owner, repo_name=repo_name, status="success" if success else "error", timings=timings, message=generated_tests)
+        return success
 
     except Exception as e:
         timings["total_ms"] = round((time.perf_counter() - start_function), 2)

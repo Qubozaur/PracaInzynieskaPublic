@@ -28,7 +28,7 @@ def bot():
         issue_title = payload["issue"]["title"].strip().lower()
         issue_body = (payload["issue"].get("body") or "").strip().lower()
         if issue_title == "test" and issue_body == "generate":
-            threading.Thread(target=handle_issue_comment_tests, args=(payload, git_integration, owner, repo_name), daemon=False).start()
+            threading.Thread(target=handle_issue_comment_tests, args=(payload, git_integration, owner, repo_name, ACTIVE_MODEL, 0), daemon=False).start()
         elif issue_title == "raport" and issue_body == "generate":
             threading.Thread(target=handle_issue_comment_raport, args=(payload, git_integration, owner, repo_name), daemon=False).start()
         elif issue_title == "requirements" and issue_body == "verify":
