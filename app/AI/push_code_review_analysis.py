@@ -85,7 +85,7 @@ def fetch_push_context(payload: dict) -> dict:
 
     commits = payload.get("commits", [])
 
-    changed_files = set()                                                       # set zamiast listy — O(1) zamiast O(n) przy sprawdzaniu duplikatów
+    changed_files = set()                                                     
     commit_messages = []
     for commit in commits:
         commit_messages.append(commit.get("message", ""))
