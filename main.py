@@ -15,7 +15,7 @@ app.register_blueprint(dashboard_bp)
 git_integration = get_github_integration()             # zwraca obiekt typu GithubIntegration
 ACTIVE_MODEL = "anthropic/claude-sonnet-4-6"           # domyslny model do analizy
 
-@app.route("/bot", methods=["POST"])                    # glowny endpoint webhooka GitHuba
+@app.route("/bot", methods=["POST"])                   # glowny endpoint webhooka GitHuba
 def bot():
     event_type = request.headers.get("X-GitHub-Event") # typ eventu z nagłówka GitHub 
     payload = request.json                             # payload JSON z danego eventa
